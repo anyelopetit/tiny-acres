@@ -12,6 +12,7 @@ const Names={"radish":"Rábano","carrot":"Zanahoria","corn":"Maíz","wheat":"Tri
 	"coop":"Gallinero","mill":"Molino","oven":"Horno","stand":"Puesto","fence":"Cerca","flowers":"Flores",
 	"path":"Camino","bench":"Banco","fountain":"Fuente","axe2":"Hacha II","pick2":"Pico II","axe3":"Hacha III",
 	"water":"Regar","harvest_radish":"Cosechar rábanos","sold_radish":"Vender rábanos","harvest_carrot":"Cosechar zanahorias",
+	"daily":"Tareas diarias","harvest_wheat":"Cosechar trigo","harvest_corn":"Cosechar maíz","harvest_tomato":"Cosechar tomates",
 	"clear_tree":"Talar árboles","clear_rock":"Picar rocas","house":"Casa","orders":"Pedidos","sectors":"Comprar terrenos",
 	"axe":"Hacha","built_fence":"Construir cercas","has_coop":"Gallinero","made_egg":"Producir huevos","pick":"Pico",
 	"orders_since_5":"Nuevos pedidos","has_mill":"Molino","made_flour":"Producir harina","clear_log":"Retirar troncos",
@@ -19,7 +20,10 @@ const Names={"radish":"Rábano","carrot":"Zanahoria","corn":"Maíz","wheat":"Tri
 var game
 var save
 var host
-var hud:=VBoxContainer.new()
+var fx:=preload("res://ui/farm_fx.gd").new()
+var rewards:=preload("res://ui/rewards.gd").new()
+var hud:=preload("res://ui/hud.gd").new()
+var social:=preload("res://ui/social.gd").new()
 var board:=Node2D.new()
 var actor:=preload("res://avatar.gd").new()
 var player:=Map.EXIT
@@ -31,9 +35,11 @@ var animation:=""
 var elapsed:=0.0
 var hit:=false
 var last:=-1
-var stats:=Label.new()
 var info:=Label.new()
 var until:=0
+var workshop:=preload("res://ui/workshop.gd").new()
+var journal:=preload("res://ui/journal.gd").new()
+var shop:=preload("res://ui/shop.gd").new()
 var panel:=PanelContainer.new()
 var choices:=VBoxContainer.new()
 var selected:="radish"
@@ -49,6 +55,7 @@ var walking:=false
 var feedback:=Label.new()
 var ground:=preload("res://terrain.gd").new()
 var cached_phase:={}
+var tracking:=""
 var stride:=0.0
 var online
 var page:=""
@@ -69,45 +76,10 @@ func _ready():
 	board.add_child(actor)
 	actor.position=Map.to_screen(player)
 	resized.connect(align_board)
-	var ui:=hud
-	add_child(ui)
-	ui.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	ui.mouse_filter=MOUSE_FILTER_IGNORE
-	var top:=HBoxContainer.new()
-	ui.add_child(top)
-	top.alignment=BoxContainer.ALIGNMENT_CENTER
-	button(top,"Menú",leave)
-	var portrait:=preload("res://portrait.gd").new()
-	portrait.look=actor.look.duplicate()
-	var frame:=Control.new()
-	frame.custom_minimum_size=Vector2(46,46)
-	frame.mouse_filter=MOUSE_FILTER_IGNORE
-	top.add_child(frame)
-	frame.add_child(portrait)
-	portrait.scale=Vector2.ONE*0.72
-	top.add_child(stats)
-	stats.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-	button(top,"−",zoom_by.bind(0.8))
-	button(top,"+",zoom_by.bind(1.25))
-	button(top,"Centrar",center)
-	ui.add_child(info)
-	info.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	for label in [stats,info]:
-		label.mouse_filter=MOUSE_FILTER_IGNORE
-		label.add_theme_font_size_override("font_size",18)
-		label.add_theme_stylebox_override("normal",skin("204539"))
-	var space:=Control.new()
-	space.mouse_filter=MOUSE_FILTER_IGNORE
-	space.size_flags_vertical=SIZE_EXPAND_FILL
-	ui.add_child(space)
-	var bar:=HBoxContainer.new()
-	bar.alignment=BoxContainer.ALIGNMENT_CENTER
-	ui.add_child(bar)
-	var icons:={"Semillas":10,"Mercado":13,"Misiones":14,"Construir":4,"Pedidos":11,"Acciones":1,"Amigos":12}
-	for title in icons:
-		var b:=button(bar,title,show_page.bind(title))
-		b.icon=preload("res://catalogs/art.gd").sprite(icons[title],true)
-		b.add_theme_constant_override("icon_max_width",28)
+	add_child(fx)
+	add_child(rewards)
+	add_child(hud)
+	hud.setup(self)
 	add_child(panel)
 	panel.add_theme_stylebox_override("panel",skin("542d1b"))
 	panel.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -128,6 +100,12 @@ func _ready():
 	scroll.add_child(choices)
 	choices.size_flags_horizontal=SIZE_EXPAND_FILL
 	panel.hide()
+	add_child(shop)
+	add_child(journal)
+	add_child(workshop)
+	add_child(social)
+	for modal in [shop,journal,workshop,social]:
+		modal.visibility_changed.connect(func(): hud.visible=not (social.visible or shop.visible or journal.visible or workshop.visible))
 	tick()
 	align_board()
 	if save!=null:
@@ -154,6 +132,7 @@ func button(parent,text:String,action:Callable)->Button:
 		b.add_theme_stylebox_override(style,skin("99552d" if style=="normal" else "478726"))
 	b.pressed.connect(action)
 	parent.add_child(b)
+	preload("res://ui/finish.gd").bevel(b)
 	return b
 
 func leave():
@@ -178,17 +157,30 @@ func zoom_by(factor:float):
 	align_board()
 
 func message(text:String):
+	tracking=""
 	info.text=text
 	until=Time.get_ticks_msec()+3200
 
+func harvest_clock():
+	if tracking=="": return
+	if not game.s.plots.has(tracking) or game.plot_state(Game.cell_of(tracking))!="growing":
+		tracking=""
+		until=0
+		return
+	var plot:Dictionary=game.s.plots[tracking]
+	var seconds:int=plot.watered_at+Cat.CROPS[plot.crop].time-game.s.time
+	info.text="%s · Cosecha en %02d:%02d:%02d"%[Names[plot.crop],seconds/3600,(seconds/60)%60,seconds%60]
+
 func refresh():
 	var s:Dictionary=game.s
-	stats.text="Nv. %d · XP %d · Oro %d · Energía %d/%d · Agua %d/%d"%[s.level,s.xp,s.coins,s.energy,game.energy_max(),s.water,Cat.WATER_MAX]
+	hud.update_values(self)
+	harvest_clock()
 	if Time.get_ticks_msec()>=until:
 		var m:Dictionary=game.mission()
 		info.text="%s ×%d · Toca el suelo para labrar o un brote para regar"%[Names[selected],s.seeds.get(selected,0)]
 		if m.can_claim: info.text="¡Misión lista! Abre Misiones"
-		if s.trophy: info.text="¡Trofeo de la cosecha!"
+		elif game.tasks_ready(): info.text="¡Tarea lista! Abre Misiones"
+		if s.trophy and s.level==Cat.TROPHY_LEVEL: info.text="¡Trofeo de la cosecha!"
 		if not placement.is_empty(): info.text="Toca la esquina del terreno · Acciones para cancelar"
 		if walking: info.text="Caminar · Acciones para volver a cultivar"
 		if brush!="": info.text="Arrastra por los cultivos · Acciones para cancelar"
@@ -202,7 +194,15 @@ func redraw():
 		if plot.crop!="":
 			var duration:int=Cat.CROPS[plot.crop].time
 			phases[key]=V.stage(0 if plot.watered_at<0 else plot.watered_at+duration,duration,s.time)
+	if tracking!="" and Time.get_ticks_msec()>=until: tracking=""
+	if hud.visible and not cached_phase.is_empty() and phases!=cached_phase:
+		var ripe:=0
+		for key in phases:
+			if phases[key]==5 and cached_phase.get(key,5)!=5: ripe+=1
+		if ripe>0:
+			rewards.pop("¡Cosecha lista!" if ripe==1 else "¡%d cultivos listos!"%ripe,Vector2(size.x/2,171),host.state.reduced,10)
 	if phases!=cached_phase or s.rev!=board.get_meta("revision",-1):
+		fx.growth(cached_phase,phases)
 		cached_phase=phases
 		board.set_meta("revision",s.rev)
 		board.queue_redraw()
@@ -213,12 +213,14 @@ func tick():
 	last=now()
 	var work:bool=not game.s.work.is_empty()
 	game.tick(last)
+	workshop.update_time()
 	if work and game.s.work.is_empty():
 		if save.write(game.s)!=OK:
 			frozen=true
 			message("No se guardó la obra. Vuelve al menú.")
 		else:
 			message("Obra terminada")
+			rewards.pop("¡Obra terminada!",size/2,host.state.reduced,3)
 			if online: online.changed()
 	refresh()
 
@@ -236,6 +238,7 @@ func send(op:Dictionary)->bool:
 	var r:Dictionary=game.apply(op,now())
 	if not r.ok:
 		message(problem(r.error))
+		if hud.visible: rewards.pop(info.text,Vector2(size.x/2,156),host.state.reduced,14)
 		feedback.text=info.text
 		feedback.show()
 		return false
@@ -246,16 +249,24 @@ func send(op:Dictionary)->bool:
 		message("Error al guardar. Vuelve al menú.")
 		refresh()
 		return false
-	var text:="Listo"
+	if r.get("repeated",false):
+		refresh()
+		return true
+	var text:String=preload("res://ui/rewards.gd").Actions.get(op.op,"")
+	if op.op=="sell": text="Venta · Saldo %d oro"%game.s.coins
+	if op.op=="buy": text="Compra · Saldo %d oro"%game.s.coins
+	if op.op=="harvest": text="Cosecha guardada · Puedes venderla en Mercado"
 	for e in r.events:
 		match e.type:
-			"got": text="+%d %s"%[e.count,Names[e.item]]
+			"got": text="%s en la mochila · %d"%[Names[e.item],game.item(e.item)]
 			"level_up": text="¡Nivel %d!"%e.level
 			"claimed": text="¡Misión completada!"
 			"placed": text="Construcción colocada"
 			"work_done": text="Obra terminada"
 			"trophy": text="¡Trofeo de la cosecha!"
-	message(text)
+	if text!="": message(text)
+	fx.play(op,before,r)
+	rewards.outcome(self,op,before,r)
 	if online: online.changed()
 	if op.op=="water": Notice.ask()
 	panel.hide()
@@ -275,6 +286,8 @@ func quiet(op:Dictionary)->String:
 	if save.write(game.s)!=OK:
 		game=Game.from_state(before)
 		return "save"
+	fx.play(op,before,r)
+	rewards.outcome(self,op,before,r)
 	refresh()
 	return "" if not r.get("repeated",false) else "repeated"
 
@@ -338,7 +351,7 @@ func travel(c:Vector2i,op:Dictionary,pose:String):
 	panel.hide()
 
 func _unhandled_input(event):
-	if panel.visible or frozen or not is_visible_in_tree(): return
+	if social.visible or workshop.visible or journal.visible or shop.visible or panel.visible or frozen or not is_visible_in_tree(): return
 	if event is InputEventMagnifyGesture:
 		zoom_by(event.factor)
 		return
@@ -406,8 +419,9 @@ func tap(c:Vector2i):
 		message("Despejar · %d de energía"%game.clear_cost(kind))
 		travel(c,op,"mine" if kind=="rock" else ("pick" if kind=="weed" else "chop"))
 	elif state=="growing":
-		var p:Dictionary=game.s.plots[Game.key(c)]
-		message("Cosecha en %d s"%(p.watered_at+Cat.CROPS[p.crop].time-game.s.time))
+		tracking=Game.key(c)
+		until=Time.get_ticks_msec()+8000
+		harvest_clock()
 	elif c==Map.EXIT: travel(c,{},"")
 	else:
 		op.op={"":"till","tilled":"sow","dry":"water","ripe":"harvest"}[state]
@@ -424,7 +438,13 @@ func paint():
 		var plot:Dictionary=s.plots[k]
 		draw_tile(Soil,Rect2(0,0 if plot.watered_at<0 else 32,64,32),p,Vector2(32,16))
 		if plot.crop!="":
-			draw_tile(Plants,V.region(Cat.CROPS.keys().find(plot.crop)*6+cached_phase[k],32,6),p,V.PLANT)
+			var frame:=V.region(Cat.CROPS.keys().find(plot.crop)*6+cached_phase[k],32,6)
+			if fx.sprouts.has(k):
+				var t:float=fx.sprouts[k]/0.42
+				var bounce:=sin(t*TAU)*(1-t)
+				var stretch:=Vector2(1-0.17*bounce,1+0.43*bounce)
+				board.draw_texture_rect_region(Plants,Rect2(p-(Vector2(V.PLANT)*stretch).round(),(frame.size*stretch).round()),frame)
+			else: draw_tile(Plants,frame,p,V.PLANT)
 	for uid in s.placed:
 		var b:Dictionary=s.placed[uid]
 		var point:=Map.to_screen(Game.rect_of(b).get_center())
@@ -489,7 +509,27 @@ func show_page(title:String):
 	if animation!="" or not route.is_empty() or frozen: return
 	fingers.clear()
 	page=title
+	social.hide()
+	workshop.hide()
+	journal.hide()
+	shop.hide()
 	feedback.hide()
+	if title in ["Amigos","Competiciones"]:
+		panel.hide()
+		social.open(self,title)
+		return
+	if title in ["Construir","Casa","Pedidos","Acciones","Colocar","Ampliar"]:
+		panel.hide()
+		workshop.open(self,title)
+		return
+	if title=="Misiones":
+		panel.hide()
+		journal.open(self)
+		return
+	if title in ["Semillas","Mercado"]:
+		panel.hide()
+		shop.open(self,title)
+		return
 	for child in choices.get_children():
 		choices.remove_child(child)
 		child.queue_free()
@@ -499,61 +539,9 @@ func show_page(title:String):
 	scroll.scroll_vertical=0
 	line(title+" · "+str(s.coins)+" oro")
 	match title:
-		"Amigos": online.page()
-		"Acciones":
-			row("Cultivar · Cancelar herramienta",mode.bind({}))
-			row("Caminar sin labrar",mode.bind({},"walk"))
-			row("Recargar en la casa",travel.bind(Map.EXIT,{"op":"refill"},"water"))
-			row("Regar arrastrando · Nv. %d"%Cat.DRAG_LEVEL,mode.bind({},"water_many"))
-			row("Sembrar arrastrando · Nv. %d"%Cat.DRAG_LEVEL,mode.bind({},"sow_many"))
-			var edit:=LineEdit.new()
-			edit.text=s.name
-			edit.placeholder_text="Nombre"
-			choices.add_child(edit)
-			row("Guardar nombre",func(): send({"op":"rename","name":edit.text}))
-		"Semillas","Mercado":
-			for crop in Cat.CROPS:
-				var data:Dictionary=Cat.CROPS[crop]
-				var caption:="%s ×%d · Nv. %d · %d s"%[Names[crop],s.seeds.get(crop,0),data.level,data.time]
-				if title=="Semillas": row(caption,choose.bind(crop))
-				else: order("Comprar 1 · %s · Nv. %d · %d oro · Tienes %d"%[Names[crop],data.level,data.cost,s.seeds.get(crop,0)],{"op":"buy","kind":"seed","item":crop,"count":1})
-			if title=="Mercado":
-				for id in Cat.MATERIAL_COST:
-					order("Comprar %s · %d oro"%[Names[id],Cat.MATERIAL_COST[id]],{"op":"buy","kind":"material","item":id,"count":1})
-				for id in Cat.SELL:
-					if game.item(id)>0:
-						order("Vender %s ×%d · %d oro"%[Names[id],game.item(id),game.item(id)*Cat.SELL[id]],{"op":"sell","item":id,"count":game.item(id)})
-				if game.can_rescue(): order("Pedir ayuda",{"op":"rescue"})
-		"Misiones":
-			var m:Dictionary=game.mission()
-			for g in m.goals: line("%s   %d/%d"%[Names[g.id],g.have,g.need])
-			line("XP %d/%d · Premio %d XP y %d oro"%[s.xp,m.xp_needed,m.xp,m.coins])
-			if m.can_claim: order("Reclamar",{"op":"claim"})
-			line(goods(s.items))
 		"Terreno":
 			var sector:=Map.sector_of(target)
 			order("Comprar terreno · %d oro"%game.sector_price(),{"op":"buy_sector","sx":sector.x,"sy":sector.y})
-		"Casa","Construir":
-			line(goods(s.items))
-			if not s.work.is_empty(): line("Obra · %d s"%[s.work.ready_at-s.time])
-			if s.house+1<Cat.HOUSE.size():
-				row("Casa C%d · %s"%[s.house+1,cost(Cat.HOUSE[s.house+1])],show_page.bind("Ampliar"))
-			for id in Cat.TOOLS:
-				order(Names[id]+" · "+cost(Cat.TOOLS[id]),{"op":"tool","item":id})
-			for id in Cat.BUILDINGS:
-				var data:Dictionary=Cat.BUILDINGS[id]
-				row("%s · Nv. %d · C%d · %s · Guardados %d"%[Names[id],data.level,data.house,cost(data),s.stored.get(id,0)],mode.bind({"op":"build","item":id,"rot":0}))
-		"Ampliar":
-			line("Se devuelven las semillas y adornos del área ampliada.")
-			order("Confirmar ampliación",{"op":"upgrade_house","confirm":true})
-		"Colocar":
-			var kind:String=placement.item if placement.op=="build" else s.placed[placement.uid].kind
-			var reason:String=game.build_error(kind,target,placement.rot,placement.get("uid",""))
-			line("%s · %s · %d°"%[Names[kind],target,placement.rot*90])
-			row("Girar",rotate)
-			row("Elegir otra casilla",panel.hide)
-			if reason=="": order("Confirmar",placement.duplicate())
-			else: line(problem(reason))
 		"Edificio":
 			var uid:String=game.placed_at(target)
 			var b:Dictionary=s.placed[uid]
@@ -568,11 +556,3 @@ func show_page(title:String):
 					"building": line("En construcción")
 			row("Mover",mode.bind({"op":"move","uid":uid,"rot":b.rot}))
 			if Cat.BUILDINGS[b.kind].get("decor",false): order("Guardar",{"op":"store","uid":uid})
-		"Pedidos":
-			line(goods(s.items))
-			for i in s.orders.size():
-				var items:Dictionary=s.orders[i].goods
-				order("Entregar "+goods(items)+" · %d oro"%Game.order_pay(items),{"op":"deliver_order","index":i})
-				order("Cambiar pedido",{"op":"swap_order","index":i})
-			order("Especial · "+goods(Cat.SPECIAL),{"op":"deliver_special"})
-			order("Cesta · "+goods(Cat.BASKET),{"op":"deliver_basket"})

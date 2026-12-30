@@ -74,7 +74,7 @@ func update_guide():
 		card("Mercado",103,345)
 		picture(Art.sprite(13,true),Rect2(432,165,90,90))
 		text("%d rábanos × %d monedas"%[count,Cat.SELL.radish],Rect2(288,257,380,50))
-		action("Vender por %d monedas"%price,Rect2(278,312,398,55),sell,"62bd12",28)
+		farm.fx.tutorial_sale=action("Vender por %d monedas"%price,Rect2(278,312,398,55),sell,"62bd12",28)
 		action("Volver",Rect2(390,375,174,49),show_market.bind(false))
 		return
 	phase="water" if dry else ("pick" if ripe else ("wait" if waiting else ("claim" if m.can_claim else "sell")))
@@ -101,6 +101,7 @@ func update_guide():
 		var x:=553+i*116
 		box(Rect2(x,14,111,53),"ffebbd")
 		picture(Art.sprite(i,true),Rect2(x+7,21,36,36))
+		if i==0: farm.fx.tutorial_coin=stage.get_child(-1)
 		text(str(s.coins) if i==0 else "%d/%d"%[s.water,Cat.WATER_MAX],Rect2(x+42,16,64,45),22)
 	action("Saltar tutorial",Rect2(787,14,158,53),finish,"a35629")
 	box(Rect2(24,111,317,231),"ffedbf","723414",19,5)

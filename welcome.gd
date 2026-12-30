@@ -112,6 +112,7 @@ func action(label:String,rect:Rect2,callback:Callable,bg:="ffedbc",px:=24)->Butt
 	stage.add_child(b)
 	b.position=rect.position
 	b.size=rect.size
+	if not brand: preload("res://ui/finish.gd").bevel(b)
 	return b
 
 func card(heading:String,y:int,h:int):
