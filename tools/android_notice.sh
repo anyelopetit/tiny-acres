@@ -8,10 +8,12 @@ mkdir -p "$out"
 bin=$ANDROID_HOME/cmdline-tools/latest/bin
 image="system-images;android-34;google_apis;x86_64"
 yes | "$bin/sdkmanager" --install "$image" emulator platform-tools >/dev/null
+export ANDROID_AVD_HOME="$HOME/.android/avd"
+mkdir -p "$ANDROID_AVD_HOME"
 echo no | "$bin/avdmanager" create avd -n finca -k "$image" --force >/dev/null
 PATH=$ANDROID_HOME/platform-tools:$PATH
 "$ANDROID_HOME/emulator/emulator" -avd finca -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -skin 1080x1920 >"$out/emulator.log" 2>&1 &
-trap 'adb logcat -d -s godot:* AndroidRuntime:* >"$out/logcat.txt" 2>/dev/null || true; adb emu kill >/dev/null 2>&1 || true' EXIT
+trap 'timeout 20 adb logcat -d -s godot:* AndroidRuntime:* >"$out/logcat.txt" 2>/dev/null || true; timeout 20 adb emu kill >/dev/null 2>&1 || true' EXIT
 timeout 300 adb wait-for-device
 timeout 300 adb shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done'
 app=com.anyelopetit.tinyacres
@@ -31,7 +33,7 @@ shot 4-tutorial
 # Los tres brotes del tutorial.
 tap 440 255 4
 shot 5-regar
-adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+timeout 30 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
 adb shell cat /sdcard/ui.xml >"$out/ui.xml" || true
 spot=$(grep -o 'permission_allow_button"[^>]*bounds="[^"]*"' "$out/ui.xml" | grep -o '\[[0-9,]*\]' | tr -d '[]' | tr ',\n' '  ' || true)
 echo "permiso: ${spot:-no apareció}"

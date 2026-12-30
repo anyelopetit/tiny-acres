@@ -58,6 +58,7 @@ jobs:
           sed -i 's|architectures/arm64-v8a=true|architectures/arm64-v8a=false\narchitectures/x86_64=true|' export_presets.cfg
           "$GODOT" --headless --export-debug Android build/emulador.apk
       - name: Aviso de cosecha con el juego cerrado
+        timeout-minutes: 14
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
