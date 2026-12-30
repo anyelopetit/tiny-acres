@@ -1,0 +1,7 @@
+.godot/
+build/
+*.keystore
+*.p12
+*.mobileprovision
+.DS_Store
+
