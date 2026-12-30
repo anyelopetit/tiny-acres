@@ -1,0 +1,61 @@
+# Jugar en línea
+
+La finca funciona siempre sin conexión. En **Amigos → Activar** el jugador crea una cuenta anónima. Desde ahí la finca se copia a la nube, se añaden amigos por código y se visitan sus fincas.
+
+## Qué hace
+
+- **Copia en la nube.** Se sube unos segundos después de guardar en el teléfono. Si otro teléfono guardó antes, el juego pregunta con cuál seguir y aparta la otra: en el teléfono como `farm.json.antes-nube` y en el servidor en `players.previous`.
+- **Otro teléfono.** «Usar mi finca en otro teléfono» da un código secreto de un solo uso. Sin ese código ni el teléfono original no se recupera la cuenta anónima.
+- **Visitas.** Solo entre amigos aceptados. El servidor entrega lo que se ve al pasear; el oro, la mochila y las semillas no salen.
+- **En directo.** Quien visita y el dueño se ven caminar y trabajar. Los cambios del dueño aparecen sin salir de la visita.
+- **Riego.** Cinco por amigo y día (UTC), validados en el servidor. El cultivo crece desde el momento del riego aunque el dueño no esté.
+
+La finca la calcula el teléfono, así que un jugador podría alterar la suya. Antes de abrir mercado o clasificación, el servidor tiene que validar las órdenes.
+
+## Activar el servicio
+
+1. Crear un proyecto en [Supabase](https://supabase.com/dashboard).
+2. En Authentication, activar las cuentas anónimas (*Anonymous sign-ins*).
+3. En Realtime → Settings, desactivar *Allow public access*.
+4. Desde la raíz del repositorio, aplicar las migraciones:
+
+   ```sh
+   supabase login
+   supabase link --project-ref REFERENCIA
+   supabase db push
+   ```
+
+5. Copiar en `project.godot` la URL (`tiny_acres/supabase_url`) y la clave publicable (`tiny_acres/supabase_key`). Las dos son públicas. La clave secreta o `service_role` nunca va en la app ni en el repositorio.
+
+## Piezas
+
+| Archivo | Función |
+|---|---|
+| `net.gd` | Cuenta, llamadas, copia en la nube y validación de fincas ajenas |
+| `online.gd` | Panel de amigos, riegos recibidos y paso a la visita |
+| `visit.gd` | Finca de un amigo, sobre `campaign.gd` |
+| `live.gd` | Canal en directo y granjeros de los demás |
+| `supabase/migrations` | Tablas, funciones y permisos |
+
+## Pruebas
+
+Necesitan Postgres y Deno. No usan la red ni un proyecto real.
+
+```sh
+supabase/run_tests.sh
+supabase/run_tests.sh "$G" --script tests/friends.gd
+```
+
+La primera comprueba las reglas del servidor. La segunda juega con dos personas y un segundo teléfono. `supabase/tests_server.ts` sustituye a Supabase y ejecuta las migraciones en un Postgres temporal; el servicio real hay que probarlo aparte.
+
+# Avisos de cosecha en Android
+
+Al regar por primera vez Android pide permiso para notificar. Al salir del juego, `notice.gd` programa un aviso por cada grupo de cultivos que madura a la vez; al volver, los quita. No hace falta servidor. Android puede retrasar unos minutos los cultivos cortos y hasta una hora los largos. Un reinicio del teléfono borra los avisos pendientes. En iPhone todavía no hay avisos.
+
+El código nativo es `android/Harvest.java` y se incluye con la plantilla de Gradle:
+
+```sh
+GODOT="$G" tools/android.sh build/tiny.apk
+```
+
+Cada push compila el APK en GitHub Actions y prueba el aviso en un emulador (`tools/android_notice.sh`).

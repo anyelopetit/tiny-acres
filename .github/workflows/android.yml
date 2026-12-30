@@ -1,0 +1,67 @@
+name: Android
+on:
+  push:
+    paths-ignore: ['docs/**', '*.md']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      GODOT: /home/runner/godot/godot
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: 17}
+      # La misma firma de depuración entre compilaciones, para poder actualizar sin desinstalar.
+      - uses: actions/cache@v4
+        with: {path: ~/keys, key: debug-keystore-1}
+      - uses: actions/cache@v4
+        with: {path: "~/godot\n~/.local/share/godot/export_templates", key: godot-4.5.1}
+      - name: Preparar Godot
+        run: |
+          base=https://github.com/godotengine/godot/releases/download/4.5.1-stable
+          if [ ! -x "$GODOT" ]; then
+            mkdir -p ~/godot ~/.local/share/godot/export_templates
+            curl -fsSL -o /tmp/g.zip $base/Godot_v4.5.1-stable_linux.x86_64.zip
+            curl -fsSL -o /tmp/t.tpz $base/Godot_v4.5.1-stable_export_templates.tpz
+            curl -fsSL $base/SHA512-SUMS.txt -o /tmp/sums
+            (cd /tmp && for p in "g.zip Godot_v4.5.1-stable_linux.x86_64.zip" "t.tpz Godot_v4.5.1-stable_export_templates.tpz"; do
+              set -- $p; echo "$(grep " $2\$" sums | cut -d' ' -f1)  $1" | sha512sum -c; done)
+            unzip -q /tmp/g.zip -d /tmp/g && mv /tmp/g/Godot* "$GODOT"
+            unzip -q /tmp/t.tpz -d /tmp/t && mv /tmp/t/templates ~/.local/share/godot/export_templates/4.5.1.stable
+          fi
+          mkdir -p ~/keys ~/.config/godot
+          [ -f ~/keys/debug.keystore ] || keytool -genkeypair -keystore ~/keys/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          cat > ~/.config/godot/editor_settings-4.5.tres <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/debug_keystore = "$HOME/keys/debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          EOF
+      - name: Reglas del juego
+        run: |
+          "$GODOT" --headless --import >/dev/null 2>&1 || true
+          "$GODOT" --headless --script core_tests/run.gd
+      - name: APK para teléfonos
+        run: tools/android.sh build/tiny-acres.apk
+      - uses: actions/upload-artifact@v4
+        with: {name: tiny-acres-apk, path: build/tiny-acres.apk}
+      - name: APK para el emulador
+        run: |
+          sed -i 's|architectures/arm64-v8a=true|architectures/arm64-v8a=false\narchitectures/x86_64=true|' export_presets.cfg
+          "$GODOT" --headless --export-debug Android build/emulador.apk
+      - name: Aviso de cosecha con el juego cerrado
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          tools/android_notice.sh build/emulador.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: emulador, path: build/emulador/}
