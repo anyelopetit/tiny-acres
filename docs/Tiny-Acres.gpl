@@ -1,0 +1,58 @@
+GIMP Palette
+Name: Tiny Acres
+Columns: 6
+#
+ 73 135  54  grass 0
+115 173  50  grass 1
+145 188  69  grass 2
+163 207  82  grass 3
+179 214  89  grass 4
+198 222  96  grass 5
+ 84  45  27  timber 0
+116  61  34  timber 1
+153  85  45  timber 2
+191 115  56  timber 3
+232 168  97  timber 4
+255 219 153  timber 5
+ 99  38  55  tile 0
+148  46  41  tile 1
+191  59  40  tile 2
+216  73  50  tile 3
+244 120  77  tile 4
+255 174 118  tile 5
+ 32  69  57  leaf 0
+ 40 114  72  leaf 1
+ 77 139  40  leaf 2
+115 173  50  leaf 3
+166 217  89  leaf 4
+211 236 121  leaf 5
+129  68  32  gold 0
+187  98  29  gold 1
+246 138  24  gold 2
+255 196  69  gold 3
+255 218 105  gold 4
+255 237 147  gold 5
+ 60  51  70  stone 0
+ 98  85 103  stone 1
+137 120 130  stone 2
+172 156 150  stone 3
+217 196 173  stone 4
+255 242 213  stone 5
+ 35  57  83  water 0
+ 39  91 124  water 1
+ 52 141 188  water 2
+ 86 189 236  water 3
+132 226 236  water 4
+219 252 255  water 5
+115  39  65  blossom 0
+170  54  83  blossom 1
+220  83 102  blossom 2
+244 134 147  blossom 3
+255 178 176  blossom 4
+255 224 203  blossom 5
+ 89  45  27  skin 0
+142  77  43  skin 1
+184 115  66  skin 2
+227 158 103  skin 3
+255 209 153  skin 4
+255 228 196  skin 5
