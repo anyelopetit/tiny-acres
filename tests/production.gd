@@ -20,14 +20,14 @@ func close(view)->Dictionary:
 	return main.campaign_save.read().state
 
 func press(view,text:String)->bool:
-	for b in view.choices.get_children():
-		if b is Button and b.text.begins_with(text):
+	for b in view.workshop.stage.get_children():
+		if b is Button and b.text.begins_with(text) and not b.disabled:
 			b.pressed.emit()
 			return true
 	return false
 
 func says(view,text:String)->bool:
-	return view.choices.get_children().any(func(c): return c.text.contains(text))
+	return view.workshop.stage.get_children().any(func(c): return c is Label and c.text.contains(text))
 
 func cycle(kind:String,uid:String,level:int,input:Dictionary,out:Dictionary,xp:int):
 	var g=Game.create(5,int(Time.get_unix_time_from_system()))
@@ -44,7 +44,7 @@ func cycle(kind:String,uid:String,level:int,input:Dictionary,out:Dictionary,xp:i
 	# Reabrir con el lote a medias.
 	view=await open(state)
 	view.tap(Vector2i(37,35))
-	assert(says(view,"Faltan ") and not press(view,"Recoger") and not press(view,"Producir"))
+	assert(says(view,"faltan ") and not press(view,"Recoger") and not press(view,"Producir"))
 	state=await close(view)
 	state.placed[uid].batch_at-=int(Cat.RECIPES[kind].time)
 	view=await open(state)
@@ -57,9 +57,9 @@ func cycle(kind:String,uid:String,level:int,input:Dictionary,out:Dictionary,xp:i
 	view=await open(state)
 	view.tap(Vector2i(37,35))
 	assert(not press(view,"Recoger"))
-	press(view,"Producir")
-	assert(view.game.batch_state(uid)=="idle" and view.feedback.visible)
-	view.panel.hide()
+	assert(not press(view,"Producir") and says(view," 0/"))
+	assert(view.game.batch_state(uid)=="idle")
+	view.workshop.hide()
 	await close(view)
 
 func rules():

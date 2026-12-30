@@ -31,7 +31,7 @@ func _ready():
 	info.grow_vertical = GROW_DIRECTION_BEGIN
 	# Mientras el dueño no está conectado, su granjero saluda junto a la casa.
 	owner_body.look = owner_look.duplicate()
-	board.add_child(owner_body)
+	props.add_child(owner_body)
 	owner_body.position = Map.to_screen(Map.EXIT + Vector2i(-1, 1))
 	live = online.join_room(self, friend.id, true)
 	live.news.connect(func(kind):

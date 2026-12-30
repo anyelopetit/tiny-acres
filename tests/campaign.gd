@@ -53,7 +53,7 @@ func run():
 		view.show_page(page)
 		await process_frame
 		if page=="Mercado": await shot("market")
-		view.panel.hide()
+		view.workshop.hide()
 	view.notification(Node.NOTIFICATION_APPLICATION_RESUMED)
 	view.leave()
 	await process_frame
@@ -83,7 +83,7 @@ func run():
 		view.target=Game.rect_of(game.s.placed[uid]).position
 		view.show_page("Edificio")
 		await process_frame
-		view.panel.hide()
+		view.workshop.hide()
 	view.show_page("Pedidos")
 	await process_frame
 	view.leave()

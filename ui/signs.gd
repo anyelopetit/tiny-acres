@@ -4,6 +4,7 @@ extends Node2D
 
 const Kit=preload("res://ui/kit.gd")
 const Goals=preload("res://ui/goals.gd")
+const Props=preload("res://props.gd")
 const CLOSE:=0.7   # con menos zoom solo se ven los iconos de listo
 var farm
 var entries:=[]
@@ -70,10 +71,10 @@ func update():
 		var state:String=game.batch_state(uid)
 		var recipe:Dictionary=farm.Cat.RECIPES[b.kind]
 		if state in ["working","ready"]:
-			add(farm.Map.to_screen(farm.Game.rect_of(b).get_center())-Vector2(0,96),"growing" if state=="working" else "ripe",b.batch_at+recipe.time-s.time,recipe.out.keys()[0])
+			add(Props.crown(6+Props.MODELS.find(b.kind),farm.Game.rect_of(b)),"growing" if state=="working" else "ripe",b.batch_at+recipe.time-s.time,recipe.out.keys()[0])
 	if not s.work.is_empty():
-		var at:Vector2=farm.Map.to_screen(farm.Map.DOOR) if s.work.kind=="house" else farm.Map.to_screen(farm.Game.rect_of(s.placed[s.work.uid]).get_center())
-		add(at-Vector2(0,96),"growing",s.work.ready_at-s.time,"")
+		var at:Vector2=Props.crown(s.house,farm.Map.house_rect(farm.Cat.HOUSE[s.house].size)) if s.work.kind=="house" else Props.crown(6+Props.MODELS.find(s.work.kind),farm.Game.rect_of(s.placed[s.work.uid]))
+		add(at,"growing",s.work.ready_at-s.time,"")
 	var order:=["ripe","dry","growing"]
 	entries.sort_custom(func(a,b): return order.find(a.state)<order.find(b.state) if a.state!=b.state else a.at.y>b.at.y)
 	queue_redraw()

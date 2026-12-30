@@ -14,7 +14,7 @@ func shot(id:String):
 		root.get_texture().get_image().save_png("res://build/guide-"+id+".png")
 
 func calm():
-	for modal in [view.shop,view.journal,view.workshop,view.social,view.levelup,view.panel]: modal.hide()
+	for modal in [view.shop,view.journal,view.workshop,view.social,view.levelup]: modal.hide()
 	view.signs.clear_mark()
 
 func plant(amount:int,crop:String):
@@ -43,11 +43,11 @@ func run():
 		for g in view.game.mission().goals:
 			calm()
 			Goals.go(view,g.id,g.need)
-			assert(view.busy() or view.panel.visible or view.signs.mark.x>=0,"%d %s"%[level,g.id])
+			assert(view.busy() or view.signs.mark.x>=0,"%d %s"%[level,g.id])
 		for id in Goals.unlocks(level):
 			calm()
 			Goals.open(view,id)
-			assert(view.busy() or view.panel.visible,id)
+			assert(view.busy(),id)
 	calm()
 	Goals.go(view,"axe",2)
 	assert(view.workshop.tab==2 and view.workshop.selected==0)

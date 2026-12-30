@@ -7,6 +7,7 @@ const Art=preload("res://catalogs/art.gd")
 const V=preload("res://catalogs/visual.gd")
 const Houses=preload("res://assets/houses.png")
 const Garden=preload("res://assets/decorations/garden.png")
+const Props=preload("res://props.gd")
 const Works=["coop","mill","oven","stand"]
 const Decor=["fence","path","flowers","bench"]
 const Makers={"made_egg":"coop","made_flour":"mill","made_bread":"oven"}
@@ -169,6 +170,10 @@ static func thumbnail(book,id:String,r:Rect2,stage_id:=0):
 	if id=="house" or id in Works:
 		tex.atlas=Houses
 		tex.region=V.region(stage_id if id=="house" else 6+Works.find(id),224,5)
+	elif id in ["fence","bench"]:
+		var f:=Props.frame(id,0)
+		tex.atlas=Props.ISOMETRIC
+		tex.region=Rect2(f%6*64+8,f/6*48+4,48,44)
 	else:
 		tex.atlas=Garden
 		tex.region=Rect2(Decor.find(id)*48,0,48,48)

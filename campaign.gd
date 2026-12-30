@@ -4,9 +4,9 @@ const Cat=Game.Cat
 const Notice=preload("res://notice.gd")
 const Map=Game.Map
 const V=preload("res://catalogs/visual.gd")
+const Props=preload("res://props.gd")
 const Houses=preload("res://assets/houses.png")
 const Soil=preload("res://assets/terrain/surcos.png")
-const Plants=preload("res://assets/plants.png")
 const Names={"radish":"Rábano","carrot":"Zanahoria","corn":"Maíz","wheat":"Trigo","tomato":"Tomate",
 	"wood":"Madera","stone":"Piedra","fiber":"Fibra","egg":"Huevo","bread":"Pan","flour":"Harina",
 	"coop":"Gallinero","mill":"Molino","oven":"Horno","stand":"Puesto","fence":"Cerca","flowers":"Flores",
@@ -25,6 +25,7 @@ var rewards:=preload("res://ui/rewards.gd").new()
 var hud:=preload("res://ui/hud.gd").new()
 var social:=preload("res://ui/social.gd").new()
 var board:=Node2D.new()
+var props:=Props.new()
 var actor:=preload("res://avatar.gd").new()
 var player:=Map.EXIT
 var focus:=Map.to_screen(Map.EXIT)-Vector2(0,38)
@@ -43,8 +44,6 @@ var levelup:=preload("res://ui/levelup.gd").new()
 var signs:=preload("res://ui/signs.gd").new()
 var journal:=preload("res://ui/journal.gd").new()
 var shop:=preload("res://ui/shop.gd").new()
-var panel:=PanelContainer.new()
-var choices:=VBoxContainer.new()
 var selected:="radish"
 var placement:={}
 var target:=Map.EXIT
@@ -55,7 +54,6 @@ var brush:=""
 var cells:=[]
 var frozen:=false
 var walking:=false
-var feedback:=Label.new()
 var ground:=preload("res://terrain.gd").new()
 var cached_phase:={}
 var tracking:=""
@@ -75,7 +73,9 @@ func _ready():
 	board.move_child(ground,0)
 	ground.show_behind_parent=true
 	actor.look=host.state.get("look",actor.look).duplicate()
-	board.add_child(actor)
+	props.view=self
+	board.add_child(props)
+	props.add_child(actor)
 	actor.position=Map.to_screen(player)
 	resized.connect(align_board)
 	add_child(signs)
@@ -83,26 +83,6 @@ func _ready():
 	add_child(rewards)
 	add_child(hud)
 	hud.setup(self)
-	add_child(panel)
-	panel.add_theme_stylebox_override("panel",skin("542d1b"))
-	panel.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	panel.offset_left=100
-	panel.offset_right=-100
-	panel.offset_top=52
-	panel.offset_bottom=-54
-	var box:=VBoxContainer.new()
-	panel.add_child(box)
-	button(box,"Cerrar",panel.hide)
-	feedback.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	feedback.add_theme_color_override("font_color",Color("ffdb99"))
-	feedback.hide()
-	box.add_child(feedback)
-	var scroll:=ScrollContainer.new()
-	scroll.size_flags_vertical=SIZE_EXPAND_FILL
-	box.add_child(scroll)
-	scroll.add_child(choices)
-	choices.size_flags_horizontal=SIZE_EXPAND_FILL
-	panel.hide()
 	add_child(shop)
 	add_child(journal)
 	add_child(workshop)
@@ -158,6 +138,7 @@ func align_board():
 	board.scale=Vector2.ONE*zoom
 	board.position=size*0.5-focus*zoom
 	signs.queue_redraw()
+	if workshop.visible: workshop.queue_redraw()
 
 ## La cámara se detiene en el límite de lo comprable y se desliza por él.
 static func hold(p:Vector2)->Vector2:
@@ -237,6 +218,7 @@ func redraw():
 		board.set_meta("revision",s.rev)
 		board.queue_redraw()
 		ground.refresh()
+		props.refresh()
 
 func tick():
 	if frozen: return
@@ -270,13 +252,10 @@ func send(op:Dictionary)->bool:
 	if not r.ok:
 		message(problem(r.error))
 		if hud.visible: rewards.pop(info.text,Vector2(size.x/2,156),host.state.reduced,14)
-		feedback.text=info.text
-		feedback.show()
 		return false
 	if save.write(game.s)!=OK:
 		game=Game.from_state(before)
 		frozen=true
-		panel.hide()
 		message("Error al guardar. Vuelve al menú.")
 		refresh()
 		return false
@@ -304,7 +283,6 @@ func send(op:Dictionary)->bool:
 		journal.hide()
 		levelup.open(self)
 	if op.op in ["water","clear"]: Notice.ask()
-	panel.hide()
 	placement.clear()
 	if not game.walkable(player):
 		player=Map.EXIT
@@ -384,10 +362,9 @@ func travel(c:Vector2i,op:Dictionary,pose:String):
 	animation=pose
 	elapsed=0
 	hit=false
-	panel.hide()
 
 func _unhandled_input(event):
-	if busy() or panel.visible or frozen or not is_visible_in_tree(): return
+	if (busy() and not (workshop.visible and workshop.sees_map())) or frozen or not is_visible_in_tree(): return
 	if event is InputEventMagnifyGesture:
 		zoom_by(event.factor)
 		return
@@ -426,8 +403,17 @@ func _unhandled_input(event):
 
 func tap(c:Vector2i):
 	signs.clear_mark()
+	# Con una ficha abierta, tocar fuera la cierra o abre la de otro edificio.
+	if workshop.visible and workshop.page!="Colocar":
+		workshop.hide()
+		if game.placed_at(c)=="": return
 	target=c
 	var sector:=Map.sector_of(c)
+	if not placement.is_empty():
+		placement.x=c.x
+		placement.y=c.y
+		show_page("Colocar")
+		return
 	if walking:
 		travel(c,{},"")
 		return
@@ -435,11 +421,6 @@ func tap(c:Vector2i):
 		var reason:String=game.can_buy_sector(sector)
 		if reason!="": message(problem(reason))
 		else: show_page("Terreno")
-		return
-	if not placement.is_empty():
-		placement.x=c.x
-		placement.y=c.y
-		show_page("Colocar")
 		return
 	if game.house_rect().has_point(c):
 		show_page("Casa")
@@ -466,70 +447,37 @@ func tap(c:Vector2i):
 func draw_tile(tex,region,point,anchor):
 	board.draw_texture_rect_region(tex,Rect2(point-Vector2(anchor),region.size),region)
 
+## Lo que está en el suelo. Todo lo que se levanta vive en props.gd.
 func paint():
 	var s:Dictionary=game.s
-	draw_tile(Houses,V.region(s.house,224,5),Map.to_screen(Map.DOOR),V.BASE)
+	yard(game.house_rect())
+	for uid in s.placed:
+		if not Cat.BUILDINGS[s.placed[uid].kind].get("decor",false): yard(Game.rect_of(s.placed[uid]))
 	for k in s.plots:
-		var p:=Map.to_screen(Game.cell_of(k))
-		var plot:Dictionary=s.plots[k]
-		draw_tile(Soil,Rect2(0,0 if plot.watered_at<0 else 32,64,32),p,Vector2(32,16))
-		if plot.crop!="":
-			var frame:=V.region(Cat.CROPS.keys().find(plot.crop)*6+cached_phase[k],32,6)
-			if fx.sprouts.has(k):
-				var t:float=fx.sprouts[k]/0.42
-				var bounce:=sin(t*TAU)*(1-t)
-				var stretch:=Vector2(1-0.17*bounce,1+0.43*bounce)
-				board.draw_texture_rect_region(Plants,Rect2(p-(Vector2(V.PLANT)*stretch).round(),(frame.size*stretch).round()),frame)
-			else: draw_tile(Plants,frame,p,V.PLANT)
+		draw_tile(Soil,Rect2(0,0 if s.plots[k].watered_at<0 else 32,64,32),Map.to_screen(Game.cell_of(k)),Vector2(32,16))
 	for uid in s.placed:
 		var b:Dictionary=s.placed[uid]
-		var point:=Map.to_screen(Game.rect_of(b).get_center())
-		var index:=["coop","mill","oven","stand"].find(b.kind)
-		if index>=0:
-			draw_tile(Houses,V.region(index+6,224,5),point,V.BASE)
-			if b.kind=="coop" and not b.has("building"):
-				draw_tile(preload("res://assets/animals/gallina.png"),Rect2(0,0,32,32),point,Vector2(30,0))
-		else:
-			if b.kind=="fountain":
-				board.draw_set_transform(point,0,Vector2(1,0.5))
-				for ring in [[24,"625567"],[22,"d9c4ad"],[18,"56bdec"]]:
-					board.draw_circle(Vector2.ZERO,ring[0],Color(ring[1]))
-				board.draw_set_transform(Vector2.ZERO)
-				board.draw_rect(Rect2(point-Vector2(4,17),Vector2(8,19)),Color("d9c4ad"))
-				board.draw_circle(point-Vector2(0,18),6,Color("84e2ec"))
-			else:
-				var tile:int={"fence":0,"path":1,"flowers":2,"bench":3}[b.kind]
-				draw_tile(preload("res://assets/decorations/garden.png"),Rect2(tile*48,0,48,48),point,Vector2(24,34))
+		if b.kind=="path":
+			board.draw_set_transform(Map.to_screen(Vector2i(b.x,b.y)))
+			Props.stamp(board,b)
+			board.draw_set_transform(Vector2.ZERO)
 
-func row(text:String,action:Callable):
-	return button(choices,text,action)
-
-func order(text:String,op:Dictionary):
-	row(text,send.bind(op))
-
-func line(text:String):
-	var label:=Label.new()
-	label.text=text
-	label.add_theme_font_size_override("font_size",17)
-	choices.add_child(label)
+## Terreno reservado de un edificio: ahí no se labra ni se construye.
+func yard(r:Rect2i):
+	var points:=Props.outline(r)
+	board.draw_colored_polygon(points,Color("e8a86178"))
+	points.append(points[0])
+	board.draw_polyline(points,Color("bf7338aa"),1)
 
 func goods(items:Dictionary)->String:
 	var parts:=PackedStringArray()
 	for key in items: parts.append("%s ×%d"%[Names.get(key,key),items[key]])
 	return " · ".join(parts)
 
-func cost(data:Dictionary)->String:
-	var parts:=PackedStringArray(["%d oro"%data.coins])
-	for key in Cat.MATERIAL_COST:
-		if data.get(key,0)>0: parts.append("%d %s"%[data[key],Names[key]])
-	if data.get("time",0)>0: parts.append("%d s"%data.time)
-	return " · ".join(parts)
-
 func mode(op:Dictionary,tool:String=""):
 	placement=op.duplicate()
 	walking=tool=="walk"
 	brush="" if walking else tool
-	panel.hide()
 	until=0
 	refresh()
 
@@ -538,58 +486,44 @@ func choose(crop:String):
 	mode({})
 
 func rotate():
-	placement.rot=posmod(placement.rot+1,4)
+	placement.rot=posmod(placement.rot+1,2)
 	show_page("Colocar")
+
+## Empieza a colocar con la pieza ya a la vista sobre la casilla.
+func start_placing(op:Dictionary,at:Vector2i):
+	mode(op)
+	target=at
+	placement.x=at.x
+	placement.y=at.y
+	show_page("Colocar")
+	reveal(at)
+
+## Sube la cámara si la ficha de abajo taparía la casilla.
+func reveal(c:Vector2i):
+	var y:float=(board.transform*Map.to_screen(c)).y
+	if y>size.y*0.6 or y<size.y*0.15:
+		focus=hold(focus+Vector2(0,(y-size.y*0.4)/zoom))
+		align_board()
 
 func show_page(title:String):
 	if animation!="" or not route.is_empty() or frozen: return
 	fingers.clear()
 	page=title
 	social.hide()
-	workshop.hide()
+	if title!="Colocar" or workshop.page!=title: workshop.hide()
 	journal.hide()
 	shop.hide()
 	levelup.hide()
-	feedback.hide()
 	if title in ["Amigos","Competiciones"]:
-		panel.hide()
 		social.open(self,title)
 		return
-	if title in ["Construir","Casa","Pedidos","Acciones","Colocar","Ampliar"]:
-		panel.hide()
+	if title in ["Construir","Casa","Pedidos","Acciones","Colocar","Ampliar","Edificio","Terreno"]:
 		workshop.open(self,title)
+		if title in ["Edificio","Terreno"]: reveal(target)
 		return
 	if title=="Misiones":
-		panel.hide()
 		journal.open(self)
 		return
 	if title in ["Semillas","Mercado"]:
-		panel.hide()
 		shop.open(self,title)
 		return
-	for child in choices.get_children():
-		choices.remove_child(child)
-		child.queue_free()
-	var s:Dictionary=game.s
-	panel.show()
-	var scroll:=choices.get_parent() as ScrollContainer
-	scroll.scroll_vertical=0
-	line(title+" · "+str(s.coins)+" oro")
-	match title:
-		"Terreno":
-			var sector:=Map.sector_of(target)
-			order("Comprar terreno · %d oro"%game.sector_price(),{"op":"buy_sector","sx":sector.x,"sy":sector.y})
-		"Edificio":
-			var uid:String=game.placed_at(target)
-			var b:Dictionary=s.placed[uid]
-			line(Names[b.kind])
-			if Cat.RECIPES.has(b.kind):
-				var recipe:Dictionary=Cat.RECIPES[b.kind]
-				line(goods(recipe["in"])+" → "+goods(recipe.out))
-				match game.batch_state(uid):
-					"idle": order("Producir · %d s"%recipe.time,{"op":"start_batch","uid":uid})
-					"ready": order("Recoger",{"op":"collect_batch","uid":uid})
-					"working": line("Faltan %d s"%(b.batch_at+recipe.time-s.time))
-					"building": line("En construcción")
-			row("Mover",mode.bind({"op":"move","uid":uid,"rot":b.rot}))
-			if Cat.BUILDINGS[b.kind].get("decor",false): order("Guardar",{"op":"store","uid":uid})

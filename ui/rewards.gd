@@ -5,7 +5,7 @@ const Art=preload("res://catalogs/art.gd")
 const Actions={
 	"till":"Suelo preparado","sow":"Sembrado","water":"Regado","sow_many":"Siembra lista",
 	"water_many":"Riego listo","refill":"Agua recargada","upgrade_house":"Ampliación iniciada",
-	"tool":"Herramienta mejorada","build":"Construcción colocada","move":"Edificio movido",
+	"tool":"Herramienta mejorada","build":"Construcción colocada","move":"Cambio guardado",
 	"store":"Adorno guardado","start_batch":"Producción iniciada","buy_sector":"Nuevo terreno",
 	"swap_order":"Pedido cambiado","deliver_basket":"Cesta entregada","rescue":"Ayuda recibida",
 	"rename":"Nombre guardado","claim":"¡Misión cumplida!","claim_task":"¡Tarea cumplida!","swap_task":"Tarea cambiada","helped":"Riego de un amigo"}

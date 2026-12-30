@@ -152,7 +152,7 @@ func _place(p: Dictionary) -> void:
 			return
 		var body := Avatar.new()
 		body.look = p.l.duplicate()
-		view.board.add_child(body)
+		view.props.add_child(body)
 		body.position = goal
 		var tag := Label.new()
 		tag.text = p.n.left(16)

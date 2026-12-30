@@ -7,6 +7,10 @@ const PLANT := Vector2i(16,28)
 const BASE := Vector2i(112,200)
 const TREE := Vector2i(48,88)
 const WIDTHS := [94,110,136,148,166,198,104,128,98,94]
+const HEIGHTS := [75,91,89,123,172,153,90,155,91,89]
+# Apoyo de cada edificio respecto al vértice inferior de su terreno. Lo comprueba tests/props.gd.
+const SEATS := [Vector2i(-8,-16),Vector2i(-8,-8),Vector2i(-8,-32),Vector2i(0,-24),Vector2i(8,-16),Vector2i(0,-32),
+	Vector2i(0,-16),Vector2i(0,-8),Vector2i(0,-16),Vector2i(0,-8)]
 const MATERIALS := {
 	"grass":["498736","73ad32","91bc45","a3cf52","b3d659","c6de60"],
 	"timber":["542d1b","743d22","99552d","bf7338","e8a861","ffdb99"],

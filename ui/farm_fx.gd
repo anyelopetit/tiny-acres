@@ -79,7 +79,7 @@ func _process(delta):
 		for key in sprouts.keys():
 			sprouts[key]+=delta
 			if sprouts[key]>=0.42 or farm.host.state.reduced: sprouts.erase(key)
-		farm.board.queue_redraw()
+			farm.props.sprout(key)
 	if farm.host.state.reduced:
 		plots.clear()
 		flights.clear()
@@ -101,7 +101,7 @@ func _process(delta):
 	if plots.is_empty() and flights.is_empty() and sprouts.is_empty(): set_process(false)
 
 func _draw():
-	if not (farm.panel.visible or farm.shop.visible or farm.journal.visible or farm.social.visible or farm.workshop.visible):
+	if not (farm.shop.visible or farm.journal.visible or farm.social.visible or (farm.workshop.visible and not farm.workshop.sees_map())):
 		for p in plots:
 			if p.age>=0: field(p)
 	if flights.is_empty(): return

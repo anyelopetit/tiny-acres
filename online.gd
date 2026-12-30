@@ -199,7 +199,7 @@ func visit(f: Dictionary) -> void:
 	there.left = a.left
 	there.owner_look = a.look
 	view.social.hide()
-	view.panel.hide()
+	view.workshop.hide()
 	view.hide()
 	view.set_process(false)
 	view.host.add_child(there)

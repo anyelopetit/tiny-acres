@@ -89,9 +89,9 @@ func paint_sector(chunk: Node2D, sector: Vector2i) -> void:
 					quad(points, colors, [foot - half, foot + half, tip + half, tip - half], Color("498736"))
 					var q := foot + Vector2(j * 2 - 3, -6 - r % 4)
 					quad(points, colors, [q, q + Vector2(2, 0), q + Vector2(2, 2), q + Vector2(0, 2)], Color("d3ec79"))
-			elif kind != "":
-				var tile: int = {"tree": r % 4, "rock": 4, "log": 5}[kind]
-				stamps.append([p, tile + 8 * (r % 3)])
+			elif kind != "" and not Map.INNER.has_point(c):
+				# Los de la zona comprable son piezas de props.gd, para que el granjero pase por detrás.
+				stamps.append([p, tile(kind, c, map_seed)])
 	if not points.is_empty():
 		var indices := PackedInt32Array()
 		for i in range(0, points.size(), 4):
@@ -99,6 +99,11 @@ func paint_sector(chunk: Node2D, sector: Vector2i) -> void:
 		RenderingServer.canvas_item_add_triangle_array(chunk.get_canvas_item(), indices, points, colors)
 	for s in stamps:
 		chunk.draw_texture_rect_region(WILD, Rect2(s[0] - Vector2(V.TREE), Vector2(96, 96)), V.region(s[1], 96, 8))
+
+
+static func tile(kind: String, c: Vector2i, map_seed: int) -> int:
+	var r := absi(hash(Vector3i(c.x, c.y, map_seed)))
+	return {"tree": r % 4, "rock": 4, "log": 5}[kind] + 8 * (r % 3)
 
 
 static func quad(points: PackedVector2Array, colors: PackedColorArray, corners: Array, color: Color) -> void:

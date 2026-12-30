@@ -3,6 +3,7 @@ extends "res://ui/kit.gd"
 const Game=preload("res://core/game.gd")
 const Cat=Game.Cat
 const Goals=preload("res://ui/goals.gd")
+const Props=preload("res://props.gd")
 var farm
 var page:String
 var tab:int
@@ -12,9 +13,17 @@ var footprint:=Rect2i()
 var valid:=false
 var countdown:Label
 var waiting:Label
+var bar:Panel
+var state:String
 
 func _draw():
-	if page!="Colocar" or not visible: return
+	if not sees_map() or not visible: return
+	if page!="Colocar":
+		var edge:=farm.board.get_transform()*Props.outline(footprint) as PackedVector2Array
+		edge.append(edge[0])
+		draw_polyline(edge,Color("542d1b"),6)
+		draw_polyline(edge,Color("fff0a0"),3)
+		return
 	var color:=Color("85ff65") if valid else Color("ff6047")
 	for x in range(footprint.position.x,footprint.end.x):
 		for y in range(footprint.position.y,footprint.end.y):
@@ -24,6 +33,21 @@ func _draw():
 				points.append(farm.board.get_transform()*(center+offset))
 			draw_colored_polygon(points.slice(0,4),Color(color,0.45))
 			draw_polyline(points,color,2)
+	var b:={"kind":placing(),"rot":farm.placement.rot,"x":farm.target.x,"y":farm.target.y}
+	draw_set_transform_matrix(farm.board.get_transform()*Transform2D(0,Props.middle(footprint)))
+	Props.stamp(self,b,fence_links())
+	draw_set_transform_matrix(Transform2D.IDENTITY)
+
+## Fichas que dejan ver y tocar la finca.
+func sees_map()->bool:
+	return page in ["Colocar","Edificio","Terreno"]
+
+func placing()->String:
+	var op:Dictionary=farm.placement
+	return op.item if op.op=="build" else farm.game.s.placed[op.uid].kind
+
+func fence_links()->int:
+	return Props.links(farm.game,farm.target,farm.placement.get("uid","")) if placing()=="fence" else 0
 
 func update_time():
 	if is_instance_valid(waiting):
@@ -32,6 +56,9 @@ func update_time():
 			render()
 			return
 		waiting.text="Nuevo pedido en %d:%02d"%[left/60,left%60]
+	if visible and page=="Edificio":
+		show_batch()
+		return
 	if not visible or not is_instance_valid(countdown): return
 	var work:Dictionary=farm.game.s.work
 	if work.is_empty():
@@ -42,20 +69,27 @@ func update_time():
 
 
 func open(view,title:String):
+	var again:bool=visible and page==title and title=="Colocar"
 	farm=view
 	page=title
 	tab=0
 	selected=0
 	notice=""
 	render()
-	present(view.host.state.reduced)
+	if not again: present(view.host.state.reduced)
 
 func render():
 	clear()
 	countdown=null
 	waiting=null
 	queue_redraw()
+	bar=null
+	mouse_filter=MOUSE_FILTER_IGNORE if sees_map() else MOUSE_FILTER_STOP
+	stage.mouse_filter=mouse_filter
+	get_child(0).visible=not sees_map()
 	match page:
+		"Edificio": building()
+		"Terreno": land()
 		"Perfil": profile()
 		"Acciones": actions()
 		"Pedidos": orders()
@@ -73,7 +107,14 @@ func category(index:int):
 	choose(0)
 
 func execute(op:Dictionary):
+	var spot:Dictionary=farm.placement.duplicate()
 	if farm.send(op):
+		if page=="Colocar" and op.op=="build" and Cat.BUILDINGS[op.item].get("decor",false):
+			keep_placing(spot)
+			return
+		if page=="Edificio" and op.op!="store":
+			render()
+			return
 		if page!="Pedidos":
 			hide()
 			return
@@ -164,7 +205,7 @@ func plans():
 
 func start_build(id:String):
 	hide()
-	farm.mode({"op":"build","item":id,"rot":0})
+	farm.start_placing({"op":"build","item":id,"rot":0},farm.Map.from_screen(farm.focus))
 
 func confirm_house():
 	wood(Rect2(169,90,622,348))
@@ -176,21 +217,165 @@ func confirm_house():
 	button("Confirmar",Rect2(490,338,245,56),execute.bind({"op":"upgrade_house","confirm":true}))
 	label(notice,Rect2(192,394,576,25),18)
 
+## Ficha sobre la finca. Devuelve el lado izquierdo libre para el texto.
+func card(id:String,title:String,detail:String):
+	wood(Rect2(81,379,798,146))
+	stage.get_child(0).mouse_filter=MOUSE_FILTER_STOP
+	panel(Rect2(103,396,96,103),Paper)
+	portrait(id,Rect2(108,401,86,93))
+	var name_label:Label=label(title,Rect2(211,390,190,42),26,Paper)
+	name_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
+	var text:Label=label(detail,Rect2(405,390,390,42),20,"ffdb99")
+	text.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
+	return text
+
+## Dibujo recortado a su tamaño, para que llene el marco.
+func portrait(id:String,r:Rect2):
+	var tex:=AtlasTexture.new()
+	var model:=Props.MODELS.find(id)
+	if model>=0:
+		var size:=Vector2(farm.V.WIDTHS[model+6]+4,farm.V.HEIGHTS[model+6]+2)
+		tex.atlas=farm.Houses
+		tex.region=Rect2(farm.V.region(model+6,224,5).position+Vector2(farm.V.BASE)-Vector2(size.x/2,size.y-2),size)
+	elif id=="":
+		tex.atlas=Props.Terrain.WILD
+		tex.region=Rect2(8,16,80,76)
+	else:
+		thumbnail(id,r)
+		return
+	tex.filter_clip=true
+	picture(tex,r)
+
+func actions_row(entries:Array):
+	var width:float=(651-(entries.size()-1)*10)/entries.size()
+	for i in entries.size():
+		var e:Array=entries[i]
+		button(e[0],Rect2(211+i*(width+10),441,width,55),e[1],e[2],e[3] if e.size()>3 else true,22)
+
+func price(id:String)->String:
+	var stored:int=farm.game.s.stored.get(id,0)
+	return "%d en el baúl"%stored if stored>0 else "%d oro"%Cat.BUILDINGS[id].coins
+
 func placement():
 	var op:Dictionary=farm.placement
-	var id:String=op.item if op.op=="build" else farm.game.s.placed[op.uid].kind
+	var id:=placing()
+	var info:Dictionary=Cat.BUILDINGS[id]
 	var preview=Game.from_state(farm.game.s)
 	var reason:String=preview.apply(op,farm.game.s.time).error
 	footprint=Game.rect_of({"kind":id,"rot":op.rot,"x":farm.target.x,"y":farm.target.y})
 	valid=reason==""
-	wood(Rect2(81,379,798,146))
-	thumbnail(id,Rect2(97,392,104,105))
-	var hint:String=farm.problem(reason) if reason!="" else "Giro %d°"%(op.rot*90)
-	label(farm.Names[id]+" · "+(notice if notice!="" else hint),Rect2(196,389,645,44),23,Paper)
-	button("Girar",Rect2(211,441,119,55),farm.rotate,Paper)
-	button("Otra casilla",Rect2(339,441,185,55),hide,Paper)
-	button("Cancelar",Rect2(534,441,145,55),set_mode.bind(""),"b2472b")
-	button("Confirmar",Rect2(689,441,162,55),execute.bind(op.duplicate()),Green,reason=="")
+	var hint:="Toca otra casilla o confirma"
+	if id=="fence" and fence_links()>0: hint="Se une con "+fences(fence_links())
+	card(id,farm.Names[id],notice if notice!="" else (farm.problem(reason) if reason!="" else hint))
+	var entries:=[["Terminar",stop_placing,"b2472b"]]
+	# Los edificios tienen un solo dibujo: girarlos no cambiaría nada a la vista.
+	if id=="bench" or (id=="fence" and fence_links()==0): entries.append(["Girar",farm.rotate,Paper])
+	entries.append(["Mover aquí" if op.op=="move" else "Poner · "+price(id),execute.bind(op.duplicate()),Green,valid])
+	actions_row(entries)
+
+func fences(mask:int)->String:
+	var n:=0
+	for i in 4: n+=mask>>i&1
+	return "1 cerca" if n==1 else "%d cercas"%n
+
+func stop_placing():
+	hide()
+	farm.mode({})
+
+## Después de un adorno se sigue con otro igual en la casilla libre de al lado.
+func keep_placing(op:Dictionary):
+	op.erase("id")
+	var from:Vector2i=farm.target
+	var first:=1 if op.rot%2==1 else 0
+	for i in 4:
+		var next:Vector2i=from+farm.Map.DIRS[(first+i)%4]*Game.rect_of({"kind":op.item,"rot":op.rot,"x":0,"y":0}).size
+		if farm.game.build_error(op.item,next,op.rot)=="":
+			farm.start_placing(op,next)
+			return
+	farm.start_placing(op,from)
+	notice="Toca otra casilla libre"
+	render()
+
+func building():
+	var uid:String=farm.game.placed_at(farm.target)
+	if uid=="":
+		hide()
+		return
+	var b:Dictionary=farm.game.s.placed[uid]
+	footprint=Game.rect_of(b)
+	state=farm.game.batch_state(uid)
+	var decor:bool=Cat.BUILDINGS[b.kind].get("decor",false)
+	var move:=["Mover",move_building.bind(uid),Paper,not b.has("building")]
+	var detail:=""
+	var entries:=[move]
+	if decor:
+		var mask:=Props.links(farm.game,Vector2i(b.x,b.y)) if b.kind=="fence" else 0
+		if mask>0: detail="Unida con "+fences(mask)
+		elif b.kind in ["fence","bench"]: entries.append(["Girar",turn.bind(uid),Paper])
+		entries.append(["Guardar en baúl",execute.bind({"op":"store","uid":uid}),Paper])
+		entries.append(["Poner otra · "+price(b.kind),another.bind(b.kind,int(b.rot)),Green])
+	elif b.has("building"): detail="En obra"
+	elif b.kind=="stand":
+		detail="Añade un hueco de pedidos"
+		entries.append(["Ver pedidos",farm.show_page.bind("Pedidos"),Green])
+	elif Cat.RECIPES.has(b.kind):
+		var recipe:Dictionary=Cat.RECIPES[b.kind]
+		match state:
+			"ready":
+				detail="¡Listo! "+farm.goods(recipe.out)
+				entries.append(["Recoger",execute.bind({"op":"collect_batch","uid":uid}),Green])
+			"idle":
+				var enough:=true
+				var needs:=PackedStringArray()
+				for item in recipe["in"]:
+					enough=enough and farm.game.item(item)>=recipe["in"][item]
+					needs.append("%s %d/%d"%[farm.Names[item],farm.game.item(item),recipe["in"][item]])
+				detail=" · ".join(needs)+" → "+farm.goods(recipe.out)
+				entries.append(["Producir · "+clock(recipe.time),execute.bind({"op":"start_batch","uid":uid}),Green,enough])
+	countdown=card(b.kind,farm.Names[b.kind],notice if notice!="" else detail)
+	actions_row(entries)
+	button("×",Rect2(812,388,50,44),hide,"d64429",true,30)
+	if state in ["working","building"]:
+		panel(Rect2(405,426,390,12),"543019",Ink,5,2)
+		bar=panel(Rect2(407,428,2,8),"62a442","62a442",3,0)
+		show_batch()
+
+func clock(seconds:int)->String:
+	return "%d:%02d:%02d"%[seconds/3600,seconds/60%60,seconds%60] if seconds>=3600 else "%d:%02d"%[seconds/60,seconds%60]
+
+## Tiempo que falta para el lote o la obra. Al terminar, la ficha cambia sola.
+func show_batch():
+	var uid:String=farm.game.placed_at(farm.target)
+	if uid=="" or farm.game.batch_state(uid)!=state:
+		render()
+		return
+	if not is_instance_valid(bar): return
+	var b:Dictionary=farm.game.s.placed[uid]
+	var total:int=Cat.BUILDINGS[b.kind].time if state=="building" else Cat.RECIPES[b.kind].time
+	var left:int=maxi(0,(farm.game.s.work.ready_at if state=="building" else b.batch_at+total)-farm.game.s.time)
+	countdown.text=("En obra · faltan " if state=="building" else "Produciendo · faltan ")+clock(left)
+	bar.size.x=maxf(2,386.0*(total-left)/total)
+
+func move_building(uid:String):
+	var b:Dictionary=farm.game.s.placed[uid]
+	hide()
+	farm.start_placing({"op":"move","uid":uid,"rot":b.rot},Vector2i(b.x,b.y))
+
+func turn(uid:String):
+	var b:Dictionary=farm.game.s.placed[uid]
+	farm.target=Vector2i(b.x,b.y)
+	execute({"op":"move","uid":uid,"x":b.x,"y":b.y,"rot":posmod(b.rot+1,2)})
+
+func another(kind:String,rot:int):
+	hide()
+	keep_placing({"op":"build","item":kind,"rot":rot})
+
+func land():
+	var sector:=Game.Map.sector_of(farm.target)
+	footprint=Rect2i(sector*Game.Map.SECTOR,Vector2i.ONE*Game.Map.SECTOR)
+	var reason:String=farm.game.can_buy_sector(sector)
+	card("","Terreno",notice if notice!="" else "8 × 8 casillas · Tienes %d oro"%farm.game.s.coins)
+	actions_row([["Cerrar",hide,Paper],["Comprar · %d oro"%farm.game.sector_price(),execute.bind({"op":"buy_sector","sx":sector.x,"sy":sector.y}),Green,reason==""]])
 
 func orders():
 	var s:Dictionary=farm.game.s
