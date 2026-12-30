@@ -388,9 +388,11 @@ func test_tasks() -> void:
 		for day in 1000:
 			g.tick(T0 + day * 86400)
 			var ids: Array = g.s.today.tasks.map(func(t): return t.id)
+			if ids.size() != 3:
+				bad += 1
 			for t in g.s.today.tasks:
 				var crop: String = t.id.get_slice("_", 1)
-				if ids.size() != 3 or ids.count(t.id) != 1 or t.need < 1 or (Cat.CROPS.has(crop) and (Cat.CROPS[crop].level > level or Cat.CROPS[crop].time >= 14400)) \
+				if ids.count(t.id) != 1 or t.need < 1 or (Cat.CROPS.has(crop) and (Cat.CROPS[crop].level > level or Cat.CROPS[crop].time >= 14400)) \
 						or t.id == "made_flour" or (t.id in ["made_egg", "made_bread"] and level != 15):
 					bad += 1
 		eq(bad, 0, "1.000 días posibles en el nivel %d" % level)
@@ -402,7 +404,8 @@ func test_tasks() -> void:
 	again.tick(T0)
 	eq(again.s.today, before.today, "reabrir no cambia las tareas")
 	eq(err(g, {"op": "claim_task", "index": 0}), "not_done", "sin terminar")
-	eq(err(g, {"op": "swap_task", "index": 0}), "", "cambiar una")
+	eq([err(g, {"op": "swap_task", "index": 0, "day": g.s.today.day - 1}), g.s.today.swapped], ["expired", false], "un botón de ayer no gasta el cambio de hoy")
+	eq(err(g, {"op": "swap_task", "index": 0, "day": g.s.today.day}), "", "cambiar una")
 	check(g.s.today.tasks[0].id != before.today.tasks[0].id, "sale otra distinta")
 	eq(err(g, {"op": "swap_task", "index": 1}), "claimed", "un cambio al día")
 	for t in g.s.today.tasks:

@@ -16,7 +16,7 @@ const LATER := ["since", "today", "streak"]
 const OP_MEMORY := 200
 
 ## Diferencia con UTC, en segundos. El día de las tareas cambia a medianoche del teléfono.
-static var zone: int = Time.get_time_zone_from_system().bias * 60
+static var zone: int = phone_zone()
 
 ## Estado completo y guardable: solo diccionarios, listas, textos, enteros y booleanos.
 var s := {}
@@ -61,6 +61,10 @@ static func from_state(state: Dictionary) -> RefCounted:
 		return null
 	g.s = loaded
 	return g
+
+
+static func phone_zone() -> int:
+	return Time.get_time_zone_from_system().bias * 60
 
 
 ## Aplica una orden. Devuelve {ok, error, events}. `error` es un código, no un texto visible.
@@ -141,8 +145,8 @@ func _run(op: Dictionary) -> String:
 		"swap_order": return _swap_order(int(op.get("index", -1)))
 		"deliver_special": return _deliver_special()
 		"deliver_basket": return _deliver_basket()
-		"claim_task": return _claim_task(int(op.get("index", -1)))
-		"swap_task": return _swap_task(int(op.get("index", -1)))
+		"claim_task": return "expired" if _old_day(op) else _claim_task(int(op.get("index", -1)))
+		"swap_task": return "expired" if _old_day(op) else _swap_task(int(op.get("index", -1)))
 		"rename": return _rename(str(op.get("name", "")))
 	return "unknown_op"
 
@@ -928,6 +932,11 @@ func tasks_ready() -> bool:
 		if not s.today.tasks[i].claimed and task_have(i) >= s.today.tasks[i].need:
 			return true
 	return false
+
+
+## La pantalla se quedó abierta y las tareas que muestra ya no son las de hoy.
+func _old_day(op: Dictionary) -> bool:
+	return op.has("day") and int(op.day) != s.today.day
 
 
 func _claim_task(index: int) -> String:

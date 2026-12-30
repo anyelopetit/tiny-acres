@@ -40,6 +40,15 @@ func run():
 	assert(not book.today)
 	press(book,"Hoy")
 	await shot("nuevas")
+	# «Hoy» queda abierta al pasar la medianoche: el botón viejo solo muestra las tareas nuevas.
+	view.game.s.today.day-=1
+	book.render()
+	press(book,"Cambiar")
+	assert(book.visible and not view.game.s.today.swapped)
+	# Volver al juego en otro huso horario actualiza el día.
+	view.Game.zone=-3600*99
+	view.notification(NOTIFICATION_APPLICATION_RESUMED)
+	assert(view.Game.zone==view.Game.phone_zone())
 	var first:String=view.game.s.today.tasks[0].id
 	press(book,"Cambiar")
 	assert(view.game.s.today.tasks[0].id!=first and view.game.s.today.swapped)

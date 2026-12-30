@@ -226,6 +226,7 @@ func tick():
 
 func _notification(what):
 	if what==NOTIFICATION_APPLICATION_RESUMED and is_node_ready() and game!=null:
+		Game.zone=Game.phone_zone()
 		tick()
 
 func identify(op:Dictionary):
@@ -302,7 +303,7 @@ func problem(code:String)->String:
 		"no_coins":"Falta oro","no_items":"Faltan productos","no_materials":"Faltan recursos","occupied":"Despeja el terreno primero",
 		"exit_blocked":"Deja libre el acceso","not_owned":"Terreno sin comprar","tool":"Mejora la herramienta","house":"Mejora la casa",
 		"builder_busy":"Hay una obra en curso","reserved":"Zona reservada","crop_limit":"Límite de cultivos","not_ready":"Todavía no está listo",
-		"claimed":"Ya completado","not_done":"Faltan objetivos","nothing_to_do":"Sin cambios","wait":"Espera para cambiar el pedido",
+		"claimed":"Ya completado","not_done":"Faltan objetivos","nothing_to_do":"Sin cambios","expired":"Ya hay tareas nuevas","wait":"Espera para cambiar el pedido",
 		"not_adjacent":"Elige un terreno contiguo","not_decor":"Solo se guardan adornos","busy":"En uso","name":"Revisa el nombre",
 		"not_needed":"No necesitas rescate","not_ripe":"Todavía está creciendo","not_tilled":"Labra el suelo primero"}.get(code,"Acción no disponible")
 

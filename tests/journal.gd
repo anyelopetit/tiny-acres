@@ -31,7 +31,7 @@ func run():
 	await shot("start")
 	var coins=s.coins
 	journal.claim()
-	assert(s.coins==coins)
+	assert(view.game.s.coins==coins and not view.game.s.claimed)
 	for g in view.game.mission().goals: s.stats[g.id]=g.need
 	var reward=view.game.mission().coins
 	journal.render()

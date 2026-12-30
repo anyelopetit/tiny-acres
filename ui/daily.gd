@@ -35,8 +35,8 @@ static func tasks(book,game,s:Dictionary):
 		book.label("%d/%d"%[have,t.need],Rect2(303,y+28,66,30),19,"357631" if have>=t.need else Ink)
 		var spot:=Rect2(366,y+8,90,46)
 		if t.claimed: book.label("Cobrada",spot,19,"357631")
-		elif have>=t.need: book.button("Cobrar",spot,act.bind(book,{"op":"claim_task","index":i}),book.Green,true,20)
-		elif not s.today.swapped: book.button("Cambiar",spot,act.bind(book,{"op":"swap_task","index":i}),book.Paper,true,18)
+		elif have>=t.need: book.button("Cobrar",spot,act.bind(book,{"op":"claim_task","index":i,"day":s.today.day}),book.Green,true,20)
+		elif not s.today.swapped: book.button("Cambiar",spot,act.bind(book,{"op":"swap_task","index":i,"day":s.today.day}),book.Paper,true,18)
 	var done:bool=s.today.tasks.all(func(t): return t.claimed)
 	book.label("¡Cofre del día conseguido!" if done else "Cofre por las tres · +%d oro"%game.tasks_chest(),Rect2(96,416,366,32),20,"357631" if done else Ink)
 
@@ -70,5 +70,6 @@ static func streak(book,s:Dictionary):
 
 static func act(book,op:Dictionary):
 	if not book.visible: return
-	if book.farm.send(op): book.render()
-	elif book.farm.frozen: book.hide()
+	book.farm.send(op)
+	if book.farm.frozen: book.hide()
+	else: book.render()
