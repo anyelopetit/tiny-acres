@@ -3,7 +3,8 @@ extends "res://ui/kit.gd"
 var counters: Array[Label]=[]
 var progress:Panel
 var badge:Panel
-var pending:Label
+var goal:Button
+const Goals=preload("res://ui/goals.gd")
 var face:=preload("res://portrait.gd").new()
 var last_level:=-1
 var last_xp:=-1
@@ -35,11 +36,14 @@ func setup(farm):
 	progress.add_theme_stylebox_override("panel",style("258aba",Ink,6,0))
 	place(progress,Rect2(87,48,114,16))
 	counters.append(label("",Rect2(83,43,122,26),16,"ffffff"))
-	pending=label("",Rect2(16,83,236,26),16,Paper)
-	pending.add_theme_stylebox_override("normal",style("183d30ec","f6b951",9,2))
+	goal=button(" ",Rect2(16,84,236,36),aim.bind(farm),"225438",true,16)
+	goal.clip_text=true
 	for i in 3:
 		var x:=262+i*144
-		panel(Rect2(x,19,134,49),"224834","ffbf52",15,3)
+		var chip:=button("",Rect2(x,19,134,49),farm.explain.bind(i),"224834")
+		chip.tooltip_text=["Oro","Energía","Agua"][i]
+		for k in ["normal","hover","pressed"]: chip.add_theme_stylebox_override(k,style("224834" if k=="normal" else "2f6047","ffbf52",15,3))
+		chip.get_child(0).hide()
 		var resource_icon:TextureRect=picture(Art.sprite([0,7,1][i],true),Rect2(x-7,21,44,43))
 		if i==0: gold_icon=resource_icon
 		counters.append(label("",Rect2(x+33,22,96,42),21,Paper))
@@ -64,6 +68,13 @@ func setup(farm):
 	badge=Panel.new()
 	badge.add_theme_stylebox_override("panel",style("f33d21","ffda60",10,3))
 	place(badge,Rect2(340,443,20,20))
+
+## Lleva a lo que falta. Con la misión lista o cobrada, a Misiones.
+func aim(farm):
+	var m:Dictionary=farm.game.mission()
+	var left:=Goals.missing(m)
+	if left.is_empty() or m.claimed: farm.show_page("Misiones")
+	else: Goals.go(farm,left.id,left.need)
 
 func update_values(farm):
 	var s:Dictionary=farm.game.s
@@ -91,11 +102,8 @@ func update_values(farm):
 		last_level=s.level
 		counters[0].text="Nivel %d"%s.level
 		counters[1].text="Máximo" if not m.xp_needed else "XP completa" if s.xp>=m.xp_needed else "%d/%d XP"%[s.xp,m.xp_needed]
-	# Con la XP completa, subir de nivel depende de la misión: se dice qué falta.
-	pending.visible=m.xp_needed>0 and s.xp>=m.xp_needed
-	if pending.visible:
-		var left:Array=m.goals.filter(func(g): return g.have<g.need)
-		pending.text="Cobra tu misión" if left.is_empty() else "Falta: %s %d/%d"%[farm.Names[left[0].id],left[0].have,left[0].need]
+	goal.text=Goals.caption(farm,m)
+	goal.visible=goal.text!=""
 	var values:=[str(s.coins),"%d/%d"%[s.energy,farm.game.energy_max()],"%d/%d"%[s.water,farm.Cat.WATER_MAX]]
 	for i in values.size():
 		var counter:=counters[i+2]

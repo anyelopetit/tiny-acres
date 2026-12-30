@@ -38,10 +38,10 @@ func run():
 	s.level=1
 	s.xp=34
 	view.refresh()
-	assert(not view.hud.pending.visible and view.hud.counters[1].text=="34/35 XP")
+	assert(view.hud.goal.text.begins_with("Meta: ") and view.hud.counters[1].text=="34/35 XP")
 	s.xp=48
 	view.refresh()
-	assert(view.hud.pending.visible and view.hud.pending.text.begins_with("Falta: "))
+	assert(view.hud.goal.text.begins_with("Falta: "))
 	assert(view.hud.counters[1].text=="XP completa")
 	await create_timer(0.8).timeout
 	await shot("xp")

@@ -13,10 +13,10 @@ const Names={"radish":"Rábano","carrot":"Zanahoria","corn":"Maíz","wheat":"Tri
 	"path":"Camino","bench":"Banco","fountain":"Fuente","axe2":"Hacha II","pick2":"Pico II","axe3":"Hacha III",
 	"water":"Regar","harvest_radish":"Cosechar rábanos","sold_radish":"Vender rábanos","harvest_carrot":"Cosechar zanahorias",
 	"daily":"Tareas diarias","harvest_wheat":"Cosechar trigo","harvest_corn":"Cosechar maíz","harvest_tomato":"Cosechar tomates",
-	"clear_tree":"Talar árboles","clear_rock":"Picar rocas","house":"Casa","orders":"Pedidos","sectors":"Comprar terrenos",
-	"axe":"Hacha","built_fence":"Construir cercas","has_coop":"Gallinero","made_egg":"Producir huevos","pick":"Pico",
-	"orders_since_5":"Nuevos pedidos","has_mill":"Molino","made_flour":"Producir harina","clear_log":"Retirar troncos",
-	"has_oven":"Horno","made_bread":"Hornear pan","specials":"Entregas especiales","has_stand":"Puesto","basket":"Cesta final"}
+	"clear_tree":"Talar árboles","clear_rock":"Picar rocas","house":"Ampliar la casa","orders":"Entregar pedidos","sectors":"Comprar terrenos",
+	"axe":"Fabricar hacha","built_fence":"Construir cercas","has_coop":"Construir gallinero","made_egg":"Producir huevos","pick":"Fabricar pico",
+	"orders_since_5":"Nuevos pedidos","has_mill":"Construir molino","made_flour":"Producir harina","clear_log":"Retirar troncos",
+	"has_oven":"Construir horno","made_bread":"Hornear pan","specials":"Entregas especiales","has_stand":"Construir puesto","basket":"Cesta final"}
 var game
 var save
 var host
@@ -38,6 +38,9 @@ var last:=-1
 var info:=Label.new()
 var until:=0
 var workshop:=preload("res://ui/workshop.gd").new()
+const Goals=preload("res://ui/goals.gd")
+var levelup:=preload("res://ui/levelup.gd").new()
+var signs:=preload("res://ui/signs.gd").new()
 var journal:=preload("res://ui/journal.gd").new()
 var shop:=preload("res://ui/shop.gd").new()
 var panel:=PanelContainer.new()
@@ -75,6 +78,7 @@ func _ready():
 	board.add_child(actor)
 	actor.position=Map.to_screen(player)
 	resized.connect(align_board)
+	add_child(signs)
 	add_child(fx)
 	add_child(rewards)
 	add_child(hud)
@@ -103,14 +107,21 @@ func _ready():
 	add_child(journal)
 	add_child(workshop)
 	add_child(social)
-	for modal in [shop,journal,workshop,social]:
-		modal.visibility_changed.connect(func(): hud.visible=not (social.visible or shop.visible or journal.visible or workshop.visible))
+	add_child(levelup)
+	for modal in [shop,journal,workshop,social,levelup]:
+		modal.visibility_changed.connect(func():
+			hud.visible=not busy()
+			signs.queue_redraw()
+		)
 	tick()
 	align_board()
 	if save!=null:
 		online=preload("res://online.gd").new()
 		online.view=self
 		add_child(online)
+
+func busy()->bool:
+	return social.visible or shop.visible or journal.visible or workshop.visible or levelup.visible
 
 func skin(code:String)->StyleBoxFlat:
 	var s:=StyleBoxFlat.new()
@@ -146,6 +157,7 @@ func leave():
 func align_board():
 	board.scale=Vector2.ONE*zoom
 	board.position=size*0.5-focus*zoom
+	signs.queue_redraw()
 
 ## La cámara se detiene en el límite de lo comprable y se desliza por él.
 static func hold(p:Vector2)->Vector2:
@@ -165,6 +177,19 @@ func message(text:String):
 	info.text=text
 	until=Time.get_ticks_msec()+3200
 
+## Lleva la cámara a una casilla y la señala.
+func point_at(c:Vector2i,text:String):
+	focus=hold(Map.to_screen(c))
+	zoom=maxf(zoom,0.85)
+	align_board()
+	message(text)
+	until+=4000
+	signs.point(c)
+
+func explain(index:int):
+	message(Goals.resource(game,index))
+	until+=2000
+
 func harvest_clock():
 	if tracking=="": return
 	if not game.s.plots.has(tracking) or game.plot_state(Game.cell_of(tracking))!="growing":
@@ -181,7 +206,7 @@ func refresh():
 	harvest_clock()
 	if Time.get_ticks_msec()>=until:
 		var m:Dictionary=game.mission()
-		info.text="%s ×%d · Toca el suelo para labrar o un brote para regar"%[Names[selected],s.seeds.get(selected,0)]
+		info.text=Goals.hint(self)
 		if m.can_claim: info.text="¡Misión lista! Abre Misiones"
 		elif game.tasks_ready(): info.text="¡Tarea lista! Abre Misiones"
 		if s.trophy and s.level==Cat.TROPHY_LEVEL: info.text="¡Trofeo de la cosecha!"
@@ -205,6 +230,7 @@ func redraw():
 			if phases[key]==5 and cached_phase.get(key,5)!=5: ripe+=1
 		if ripe>0:
 			rewards.pop("¡Cosecha lista!" if ripe==1 else "¡%d cultivos listos!"%ripe,Vector2(size.x/2,171),host.state.reduced,10)
+	signs.update()
 	if phases!=cached_phase or s.rev!=board.get_meta("revision",-1):
 		fx.growth(cached_phase,phases)
 		cached_phase=phases
@@ -273,6 +299,10 @@ func send(op:Dictionary)->bool:
 	fx.play(op,before,r)
 	rewards.outcome(self,op,before,r)
 	if online: online.changed()
+	# La guía inicial tiene su propia pantalla de premio.
+	if game.s.level>before.level and (hud.visible or journal.visible):
+		journal.hide()
+		levelup.open(self)
 	if op.op in ["water","clear"]: Notice.ask()
 	panel.hide()
 	placement.clear()
@@ -303,7 +333,8 @@ func reopen():
 	host.open_campaign()
 
 func problem(code:String)->String:
-	return {"level":"Nivel insuficiente","no_energy":"Sin energía","no_water":"Recarga agua en la casa","no_seeds":"Compra semillas en Mercado",
+	if code=="no_energy": return "Sin energía · +1 en %s"%Goals.brief(Goals.energy_wait(game,1))
+	return {"level":"Nivel insuficiente","no_water":"Recarga agua en la casa","no_seeds":"Compra semillas en Mercado",
 		"no_coins":"Falta oro","no_items":"Faltan productos","no_materials":"Faltan recursos","occupied":"Despeja el terreno primero",
 		"exit_blocked":"Deja libre el acceso","not_owned":"Terreno sin comprar","tool":"Mejora la herramienta","house":"Mejora la casa",
 		"builder_busy":"Hay una obra en curso","reserved":"Zona reservada","crop_limit":"Límite de cultivos","not_ready":"Todavía no está listo",
@@ -356,7 +387,7 @@ func travel(c:Vector2i,op:Dictionary,pose:String):
 	panel.hide()
 
 func _unhandled_input(event):
-	if social.visible or workshop.visible or journal.visible or shop.visible or panel.visible or frozen or not is_visible_in_tree(): return
+	if busy() or panel.visible or frozen or not is_visible_in_tree(): return
 	if event is InputEventMagnifyGesture:
 		zoom_by(event.factor)
 		return
@@ -394,6 +425,7 @@ func _unhandled_input(event):
 			align_board()
 
 func tap(c:Vector2i):
+	signs.clear_mark()
 	target=c
 	var sector:=Map.sector_of(c)
 	if walking:
@@ -517,6 +549,7 @@ func show_page(title:String):
 	workshop.hide()
 	journal.hide()
 	shop.hide()
+	levelup.hide()
 	feedback.hide()
 	if title in ["Amigos","Competiciones"]:
 		panel.hide()

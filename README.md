@@ -33,6 +33,7 @@ El menú crea una única finca. Nueva partida se deshabilita al crearla para pro
 - Las secciones de progresión y velocidad de desarrollo más abajo describen la versión 0.2.
 - game.gd aplica operaciones sobre el catálogo inicial catalog.json v1.
 - store.gd alterna user://farm0 y user://farm1 con revisión y SHA-256 para detectar daños accidentales. Ante dos copias ilegibles se bloquea la escritura.
+- `ui/goals.gd` decide la ayuda, el destino de cada objetivo y las novedades de cada nivel; `ui/signs.gd` dibuja los contadores del mapa. [Plan](PLAN_INTUITIVO.md) y prueba en `tests/guide.gd`.
 - docs queda fuera de la importación del motor.
 
 ```sh
