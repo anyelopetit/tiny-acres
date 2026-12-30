@@ -8,8 +8,15 @@ extends RefCounted
 const Cat := preload("catalog.gd")
 const Map := preload("world_map.gd")
 
-const STATE_VERSION := 1
+## Una app anterior rechaza una versión que no conoce, en vez de abrirla mal. La finca pasa a la 2
+## al entrar en el nivel 11; hasta entonces sirve también en la app de 10 niveles.
+const STATE_VERSION := 2
+## Campos añadidos después de la primera versión: si faltan, se usa su valor inicial.
+const LATER := ["since", "today", "streak"]
 const OP_MEMORY := 200
+
+## Diferencia con UTC, en segundos. El día de las tareas cambia a medianoche del teléfono.
+static var zone: int = Time.get_time_zone_from_system().bias * 60
 
 ## Estado completo y guardable: solo diccionarios, listas, textos, enteros y booleanos.
 var s := {}
@@ -22,7 +29,7 @@ static func create(map_seed: int, now: int, player_name := "") -> RefCounted:
 	var g = new()
 	g._obstacles = Map.generate(map_seed)
 	g.s = {
-		"version": STATE_VERSION, "map_version": Map.VERSION, "seed": map_seed, "rev": 0,
+		"version": 1, "map_version": Map.VERSION, "seed": map_seed, "rev": 0,
 		"started": now, "time": now, "name": player_name,
 		"level": 0, "xp": 0, "claimed": false, "trophy": false,
 		"coins": Cat.START_COINS, "energy": Cat.ENERGY_BASE, "energy_at": now, "water": Cat.WATER_MAX,
@@ -30,7 +37,8 @@ static func create(map_seed: int, now: int, player_name := "") -> RefCounted:
 		"sectors": ["3,3", "4,3", "3,4", "4,4"], "removed": {}, "plots": {},
 		"house": 0, "work": {}, "placed": {}, "stored": {}, "next_uid": 1,
 		"orders": [], "order_n": 0, "order_swap_at": 0, "orders_at_5": 0,
-		"stats": {}, "ops": [],
+		"stats": {}, "since": {}, "today": {}, "ops": [],
+		"streak": {"count": 0, "last": -1, "jokers": 0, "chests": []},
 	}
 	for c in Map.SPROUTS:
 		g.s.plots[key(c)] = {"crop": "radish", "watered_at": -1}
@@ -39,13 +47,19 @@ static func create(map_seed: int, now: int, player_name := "") -> RefCounted:
 
 ## Reconstruye una partida desde su estado guardado. Devuelve null si no es válido.
 static func from_state(state: Dictionary) -> RefCounted:
-	if state.get("version") != STATE_VERSION or state.get("map_version") != Map.VERSION:
+	if not state.get("version") in range(1, STATE_VERSION + 1) or state.get("map_version") != Map.VERSION:
 		return null
 	var g = create(int(state.get("seed", 0)), 0)
+	var loaded := state.duplicate(true)
+	for k in LATER:
+		if not loaded.has(k):
+			loaded[k] = g.s[k]
 	for k in g.s:
-		if not state.has(k) or typeof(state[k]) != typeof(g.s[k]):
+		if not loaded.has(k) or typeof(loaded[k]) != typeof(g.s[k]):
 			return null
-	g.s = state.duplicate(true)
+	if loaded.level < 0 or loaded.level > Cat.MAX_LEVEL:
+		return null
+	g.s = loaded
 	return g
 
 
@@ -86,6 +100,7 @@ func tick(now: int) -> void:
 			s.placed[w.uid].erase("building")
 		_event("work_done", {"kind": w.kind})
 		s.rev += 1
+	_new_day()
 	var top := energy_max()
 	if s.energy >= top:
 		s.energy_at = s.time
@@ -126,6 +141,8 @@ func _run(op: Dictionary) -> String:
 		"swap_order": return _swap_order(int(op.get("index", -1)))
 		"deliver_special": return _deliver_special()
 		"deliver_basket": return _deliver_basket()
+		"claim_task": return _claim_task(int(op.get("index", -1)))
+		"swap_task": return _swap_task(int(op.get("index", -1)))
 		"rename": return _rename(str(op.get("name", "")))
 	return "unknown_op"
 
@@ -263,7 +280,7 @@ func mission() -> Dictionary:
 	var goals := []
 	var done := true
 	for g in m.goals:
-		var have := goal_value(g[0])
+		var have: int = goal_value(g[0]) - s.since.get(g[0], 0)
 		done = done and have >= g[1]
 		goals.append({"id": g[0], "have": mini(have, g[1]), "need": g[1]})
 	return {
@@ -296,6 +313,18 @@ static func order_pay(goods: Dictionary) -> int:
 	for i in goods:
 		v += Cat.SELL[i] * int(goods[i])
 	return (v * 6 + 4) / 5
+
+
+## XP de un pedido. Hasta el nivel 10 es fija.
+func order_xp(goods: Dictionary) -> int:
+	if s.level <= Cat.TROPHY_LEVEL:
+		return Cat.ORDER_XP
+	return maxi(Cat.ORDER_XP, order_pay(goods) * 5 / 6 / Cat.ORDER_XP_VALUE)
+
+
+## Segundos que faltan para poder entregar el pedido de ese hueco.
+func order_wait(index: int) -> int:
+	return maxi(0, int(s.orders[index].get("ready_at", 0)) - s.time)
 
 
 ## Código que impide construir ahí, o "" si se puede. Para pintar la vista previa.
@@ -411,7 +440,13 @@ func _harvest(c: Vector2i) -> String:
 	s.plots[key(c)] = {"crop": "", "watered_at": -1}
 	_add(s.items, crop, 1)
 	_count("harvest_" + crop)
-	_xp(Cat.CROPS[crop].xp)
+	if s.level <= Cat.TROPHY_LEVEL or Cat.CROPS[crop].time > Cat.SHORT_CROP:
+		_xp(Cat.CROPS[crop].xp)
+	elif s.today.short < Cat.SHORT_LIMIT:
+		s.today.short += 1
+		_xp(Cat.CROPS[crop].xp)
+	else:
+		_event("no_xp", {"item": crop})
 	_event("got", {"item": crop, "count": 1})
 	return ""
 
@@ -520,7 +555,7 @@ func _claim() -> String:
 	s.coins += m.coins
 	_xp(m.xp)
 	_event("claimed", {"level": s.level})
-	if s.level == Cat.MAX_LEVEL:
+	if s.level == Cat.TROPHY_LEVEL:
 		s.trophy = true
 		_event("trophy", {})
 	return ""
@@ -532,7 +567,13 @@ func _level_up() -> void:
 		s.claimed = false
 		if s.level == 5:
 			s.orders_at_5 = stat("orders")
+		if s.level > Cat.TROPHY_LEVEL:
+			s.version = STATE_VERSION
+			s.since = {}
+			for goal in Cat.MISSIONS[s.level].goals:
+				s.since[goal[0]] = goal_value(goal[0])
 		_event("level_up", {"level": s.level})
+		_fill_tasks()
 
 
 func _tool(id: String) -> String:
@@ -727,13 +768,17 @@ func _new_order() -> Dictionary:
 func _deliver_order(index: int) -> String:
 	if index < 0 or index >= s.orders.size():
 		return "unknown_item"
+	if order_wait(index) > 0:
+		return "wait"
 	var goods: Dictionary = s.orders[index].goods
 	if not _take(goods):
 		return "no_items"
 	s.coins += order_pay(goods)
-	_xp(Cat.ORDER_XP)
+	_xp(order_xp(goods))
 	_count("orders")
 	s.orders[index] = _new_order()
+	if s.level > Cat.TROPHY_LEVEL:
+		s.orders[index].ready_at = s.time + Cat.ORDER_REFILL_SECONDS
 	return ""
 
 
@@ -743,7 +788,11 @@ func _swap_order(index: int) -> String:
 	if s.time < s.order_swap_at:
 		return "wait"
 	s.order_swap_at = s.time + Cat.ORDER_SWAP_SECONDS
+	# Cambiar un pedido no acorta la espera de su hueco.
+	var ready: int = s.orders[index].get("ready_at", 0)
 	s.orders[index] = _new_order()
+	if ready > s.time:
+		s.orders[index].ready_at = ready
 	return ""
 
 
@@ -763,7 +812,7 @@ func _deliver_special() -> String:
 func _deliver_basket() -> String:
 	if stat("basket") > 0:
 		return "claimed"
-	if s.level < Cat.MAX_LEVEL:
+	if s.level < Cat.TROPHY_LEVEL:
 		return "level"
 	if s.house < 5 or goal_value("has_stand") == 0:
 		return "house"
@@ -779,6 +828,159 @@ func _rename(value: String) -> String:
 		return "name"
 	s.name = value
 	return ""
+
+
+# --- Tareas diarias y racha ----------------------------------------------------
+
+## Cambia de día. No sube `rev`: abrir la finca otra vez da el mismo resultado.
+## Si el reloj o la zona retroceden, el día no se repite.
+func _new_day() -> void:
+	var day: int = (s.time + zone) / 86400
+	if day <= s.today.get("day", -1):
+		return
+	# Lo que quedó hecho y sin recoger se cobra solo, y cuenta para la racha de su día.
+	for i in s.today.get("tasks", []).size():
+		if task_have(i) >= s.today.tasks[i].need and not s.today.tasks[i].claimed:
+			_pay_task(i)
+	s.today = {"day": day, "short": 0, "swapped": false, "tasks": [], "used": 0, "lost": 0}
+	_miss_days(day)
+	_fill_tasks()
+
+
+func _miss_days(day: int) -> void:
+	var k: Dictionary = s.streak
+	if k.count == 0:
+		return
+	var missed: int = maxi(0, day - k.last - 1)
+	var used: int = mini(missed, k.jokers)
+	k.jokers -= used
+	k.last += used
+	s.today.used = used
+	if missed > used:
+		s.today.lost = k.count % Cat.STREAK_WEEK
+		k.count -= s.today.lost
+		k.last = day - 1
+
+
+## Tres tareas según lo que ya hay en la finca: una rápida, una de producción y una de venta.
+func _fill_tasks() -> void:
+	if s.level < Cat.TASK_LEVEL or s.today.is_empty() or not s.today.tasks.is_empty():
+		return
+	for kind in 3:
+		s.today.tasks.append(_new_task(kind, 0))
+
+
+func _new_task(kind: int, turn: int) -> Dictionary:
+	var taken: Array = s.today.tasks.map(func(t): return t.id)
+	var pool: Array = _task_pool(kind).filter(func(t): return not taken.has(t[0]))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(s.seed) * 1000003 + int(s.today.day) * 7919 + kind * 31 + turn
+	var pick: Array = pool[rng.randi_range(0, pool.size() - 1)]
+	return {"id": pick[0], "need": pick[1], "base": stat(pick[0]), "claimed": false}
+
+
+## [contador, cantidad]. Nada bloqueado ni que tarde TASK_MAX_SECONDS o más.
+func _task_pool(kind: int) -> Array:
+	var crops := Cat.CROPS.keys().filter(func(c): return s.level >= Cat.CROPS[c].level and Cat.CROPS[c].time < Cat.TASK_MAX_SECONDS)
+	var many: int = clampi(Cat.CROP_LIMIT[s.level] / 2, 5, 20)
+	var out := []
+	match kind:
+		0:
+			out.append(["water", many])
+			for c in crops:
+				if Cat.CROPS[c].time <= Cat.SHORT_CROP:
+					out.append(["harvest_" + c, many])
+		1:
+			for made in [["coop", "made_egg", 2], ["mill", "made_flour", 2], ["oven", "made_bread", 1]]:
+				if goal_value("has_" + made[0]) > 0:
+					out.append([made[1], made[2]])
+			for c in crops.slice(-2):
+				out.append(["harvest_" + c, many])
+			out.append(["harvest_radish", many])
+		2:
+			out.append(["orders", 1 if s.level < 5 else 2])
+			out.append(["sold_" + crops.back(), many])
+	return out
+
+
+func task_have(index: int) -> int:
+	var t: Dictionary = s.today.tasks[index]
+	return clampi(stat(t.id) - t.base, 0, t.need)
+
+
+## XP del tramo del nivel actual. En el último nivel se usa el tramo anterior.
+func _stretch() -> int:
+	var l: int = mini(s.level, Cat.MAX_LEVEL - 1)
+	return Cat.XP_TO_LEAVE[l] - (Cat.XP_TO_LEAVE[l - 1] if l > 0 else 0)
+
+
+func task_prize() -> Dictionary:
+	return {"xp": maxi(1, _stretch() * Cat.TASK_XP / 100), "coins": _stretch() * Cat.TASK_COINS / 100}
+
+
+func tasks_chest() -> int:
+	return _stretch() * Cat.TASKS_CHEST_COINS / 100
+
+
+## Hay alguna tarea terminada y sin cobrar.
+func tasks_ready() -> bool:
+	for i in s.today.get("tasks", []).size():
+		if not s.today.tasks[i].claimed and task_have(i) >= s.today.tasks[i].need:
+			return true
+	return false
+
+
+func _claim_task(index: int) -> String:
+	if index < 0 or index >= s.today.tasks.size():
+		return "unknown_item"
+	if s.today.tasks[index].claimed:
+		return "claimed"
+	if task_have(index) < s.today.tasks[index].need:
+		return "not_done"
+	_pay_task(index)
+	return ""
+
+
+func _pay_task(index: int) -> void:
+	var prize := task_prize()
+	s.today.tasks[index].claimed = true
+	s.coins += prize.coins
+	_xp(prize.xp)
+	_count("daily")
+	_event("task", {"index": index})
+	_mark_day()
+	if s.today.tasks.all(func(t): return t.claimed):
+		s.coins += tasks_chest()
+		_event("tasks_done", {})
+
+
+## Una vez al día se puede cambiar una tarea sin terminar por otra del mismo tipo.
+func _swap_task(index: int) -> String:
+	if index < 0 or index >= s.today.tasks.size():
+		return "unknown_item"
+	if s.today.swapped or s.today.tasks[index].claimed:
+		return "claimed"
+	if task_have(index) >= s.today.tasks[index].need:
+		return "nothing_to_do"
+	s.today.swapped = true
+	s.today.tasks[index] = _new_task(index, 1)
+	return ""
+
+
+func _mark_day() -> void:
+	var k: Dictionary = s.streak
+	if k.last == s.today.day:
+		return
+	k.last = s.today.day
+	k.count += 1
+	if k.count % Cat.STREAK_WEEK == 0:
+		k.jokers = mini(Cat.JOKERS_MAX, k.jokers + 1)
+	_event("streak", {"count": k.count})
+	if Cat.STREAK_CHESTS.has(k.count) and not k.chests.has(k.count):
+		k.chests.append(k.count)
+		for id in Cat.STREAK_CHESTS[k.count]:
+			_add(s.stored, id, Cat.STREAK_CHESTS[k.count][id])
+		_event("chest", {"count": k.count})
 
 
 # --- Utilidades ----------------------------------------------------------------

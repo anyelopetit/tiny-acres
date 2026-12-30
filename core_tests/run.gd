@@ -32,10 +32,11 @@ func eq(a: Variant, b: Variant, what: String) -> void:
 
 
 func _init() -> void:
+	Game.zone = 0
 	var wanted := OS.get_cmdline_user_args()
 	if wanted.is_empty():
 		wanted = ["map", "invest", "tutorial", "market", "farming", "helped", "energy", "atomic", "expansion",
-			"house_works", "building", "production", "orders", "saving", "notices"]
+			"house_works", "building", "production", "orders", "saving", "versions", "long_orders", "tasks", "streak", "notices"]
 		for map_seed in SEEDS:
 			for r in ROUTES:
 				wanted.append("campaign:%d:%s" % [map_seed, r])
@@ -352,6 +353,144 @@ func test_saving() -> void:
 	eq(save.read().status, "none", "listo para empezar de nuevo")
 
 
+## Reglas de pedidos y cultivos cortos desde el nivel 11.
+func test_long_orders() -> void:
+	var g = fresh(10)
+	eq(g.order_xp({"tomato": 40}), 10, "hasta el 10 no cambia")
+	g = fresh(11)
+	eq([g.order_xp({"radish": 2}), g.order_xp({"tomato": 4, "corn": 4})], [10, 30], "según su valor, 772 / 25")
+	g.s.items = {"radish": 99, "carrot": 99, "wheat": 99, "corn": 99, "tomato": 99, "egg": 99, "flour": 99, "bread": 99}
+	eq(err(g, {"op": "deliver_order", "index": 0}), "", "entregar")
+	eq(err(g, {"op": "deliver_order", "index": 0}), "wait", "el hueco se repone")
+	eq(err(g, {"op": "swap_order", "index": 0}), "", "cambiar el que espera")
+	eq(err(g, {"op": "deliver_order", "index": 0}, T0 + 1199), "wait", "cambiarlo no salta la espera")
+	eq(err(g, {"op": "deliver_order", "index": 0}, T0 + 1200), "", "repuesto a los 20 min")
+	for level in [10, 11]:
+		g = fresh(level)
+		for i in 160:
+			g.s.plots["30,33"] = {"crop": "radish", "watered_at": T0 - 60}
+			err(g, {"op": "harvest", "x": 30, "y": 33})
+		eq([g.s.xp, g.item("radish")], [160 if level == 10 else 150, 160], "XP de cultivos cortos en el nivel %d" % level)
+	var xp: int = g.s.xp
+	g.s.today.tasks = []
+	g.s.plots["30,33"] = {"crop": "radish", "watered_at": T0 - 60}
+	err(g, {"op": "harvest", "x": 30, "y": 33}, T0 + 86400)
+	eq(g.s.xp, xp + 1, "el límite se renueva cada día")
+
+
+func test_tasks() -> void:
+	eq(err(fresh(2), {"op": "claim_task", "index": 0}), "unknown_item", "desde el nivel 3")
+	for level in [3, 5, 10, 15]:
+		var g = fresh(level)
+		if level == 15:
+			g.s.placed = {"1": {"kind": "coop", "x": 1, "y": 1, "rot": 0}, "2": {"kind": "oven", "x": 1, "y": 9, "rot": 0}}
+		var bad := 0
+		for day in 1000:
+			g.tick(T0 + day * 86400)
+			var ids: Array = g.s.today.tasks.map(func(t): return t.id)
+			for t in g.s.today.tasks:
+				var crop: String = t.id.get_slice("_", 1)
+				if ids.size() != 3 or ids.count(t.id) != 1 or t.need < 1 or (Cat.CROPS.has(crop) and (Cat.CROPS[crop].level > level or Cat.CROPS[crop].time >= 14400)) \
+						or t.id == "made_flour" or (t.id in ["made_egg", "made_bread"] and level != 15):
+					bad += 1
+		eq(bad, 0, "1.000 días posibles en el nivel %d" % level)
+	var g = fresh(10)
+	g.tick(T0)
+	var before: Dictionary = g.s.duplicate(true)
+	eq(Game.from_state(g.s).s.today, before.today, "se guarda con la finca")
+	var again = fresh(10)
+	again.tick(T0)
+	eq(again.s.today, before.today, "reabrir no cambia las tareas")
+	eq(err(g, {"op": "claim_task", "index": 0}), "not_done", "sin terminar")
+	eq(err(g, {"op": "swap_task", "index": 0}), "", "cambiar una")
+	check(g.s.today.tasks[0].id != before.today.tasks[0].id, "sale otra distinta")
+	eq(err(g, {"op": "swap_task", "index": 1}), "claimed", "un cambio al día")
+	for t in g.s.today.tasks:
+		g.s.stats[t.id] = g.stat(t.id) + t.need
+	eq([err(g, {"op": "claim_task", "index": 0}), err(g, {"op": "claim_task", "index": 0})], ["", "claimed"], "un premio por tarea")
+	eq([g.s.xp, g.s.coins], [36, 100 + 225], "4 % de los 900 XP del nivel")
+	err(g, {"op": "claim_task", "index": 1})
+	err(g, {"op": "claim_task", "index": 2})
+	eq([g.s.coins, g.stat("daily")], [100 + 3 * 225 + 450, 3], "cofre por las tres")
+	err(g, {"op": "refill"}, T0 - 86400 * 3)
+	eq(g.s.today.day, before.today.day, "atrasar el reloj no da tareas nuevas")
+	# Terminada y sin recoger al cambiar el día.
+	g = fresh(10)
+	g.tick(T0)
+	g.s.stats[g.s.today.tasks[1].id] = 99
+	g.tick(T0 + 86400)
+	eq([g.s.xp, g.s.streak.count, g.s.today.tasks.size()], [36, 1, 3], "se cobra sola")
+	g.tick(T0 + 86400)
+	eq(g.s.xp, 36, "una sola vez")
+
+
+func test_streak() -> void:
+	var play := func(g, day: int) -> void:
+		g.tick(T0 + day * 86400)
+		var t: Dictionary = g.s.today.tasks[0]
+		g.s.stats[t.id] = g.stat(t.id) + t.need
+		eq(err(g, {"op": "claim_task", "index": 0}, T0 + day * 86400), "", "tarea del día %d" % day)
+	var g = fresh(10)
+	for day in 14:
+		play.call(g, day)
+	eq([g.s.streak.count, g.s.streak.jokers, g.s.streak.chests, g.s.stored], [14, 2, [3, 7, 14], {"flowers": 15, "bench": 1}], "14 días")
+	for case in [[1, 2, 15, 1, 1], [2, 2, 15, 0, 2], [3, 2, 14, 0, 2], [10, 2, 14, 0, 2], [1, 0, 14, 0, 0], [10, 0, 14, 0, 0]]:
+		var h = Game.from_state(g.s)
+		play.call(h, 14)
+		h.s.streak.jokers = case[1]
+		h.tick(T0 + (15 + case[0]) * 86400)
+		eq([h.s.streak.count, h.s.streak.jokers, h.s.today.used], [case[2], case[3], case[4]], "faltar %d días con %d comodines" % [case[0], case[1]])
+		var kept = Game.from_state(h.s)
+		kept.tick(T0 + (15 + case[0]) * 86400)
+		eq(kept.s.streak, h.s.streak, "reabrir no gasta más")
+		play.call(h, 15 + case[0])
+		eq(h.s.streak.count, case[2] + 1, "se sigue al volver")
+	# Viajar: ni días repetidos ni racha perdida.
+	Game.zone = 14 * 3600
+	g.tick(T0 + 13 * 86400)
+	var day: int = g.s.today.day
+	Game.zone = -11 * 3600
+	g.tick(T0 + 13 * 86400 + 60)
+	eq([g.s.today.day, g.s.streak.count], [day, 14], "cambio de zona horaria")
+	Game.zone = 0
+
+
+## Partidas de la versión de 10 niveles: ni se pierden ni repiten premios.
+func test_versions() -> void:
+	eq([Cat.XP_TO_LEAVE.size(), Cat.CROP_LIMIT.size(), Cat.MISSIONS.size()], [Cat.MAX_LEVEL, Cat.MAX_LEVEL + 1, Cat.MAX_LEVEL + 1], "una fila por nivel")
+	for level in [0, 5, 10]:
+		for trophy in ([false, true] if level == 10 else [false]):
+			var g = fresh(level, {"trophy": trophy, "claimed": trophy, "coins": 4321, "xp": 2000, "stats": {"orders": 40, "made_egg": 9}})
+			g.s.items = {"corn": 3, "bread": 2}
+			var old: Dictionary = g.s.duplicate(true)
+			for k in Game.LATER:
+				old.erase(k)
+			var opened = Game.from_state(old)
+			check(opened != null, "abre una partida anterior de nivel %d" % level)
+			var rest: Dictionary = opened.s.duplicate(true)
+			for k in Game.LATER:
+				rest.erase(k)
+			eq(rest, old, "nada cambia al abrir")
+			opened.apply({"op": "refill"}, T0)
+			eq([opened.s.level, opened.s.version], [level, 1], "sigue sirviendo en la app anterior")
+	# Trofeo ya cobrado y XP de sobra: sube con la siguiente acción y no cobra otra vez.
+	var g = fresh(10, {"trophy": true, "claimed": true, "xp": 3000, "stats": {"orders": 40, "made_egg": 9, "harvest_corn": 500}})
+	g.s.erase("since")
+	g = Game.from_state(g.s)
+	var r: Dictionary = g.apply({"op": "buy", "kind": "seed", "item": "radish", "count": 1}, T0)
+	eq([g.s.level, g.s.version, g.s.claimed, g.s.coins], [11, 2, false, 98], "sube al 11 sin premio repetido")
+	check(not r.events.any(func(e): return e.type == "trophy"), "sin segundo trofeo")
+	eq(g.mission().goals.map(func(x): return x.have), [0, 0, 0], "la misión empieza de cero")
+	g.s.stats.orders += 6
+	eq(g.mission().goals[2].have, 6, "cuenta lo hecho en el nivel")
+	eq(Game.from_state(g.s).s, g.s, "se recupera en el nivel 11")
+	for bad in [{"version": 3}, {"version": 0}, {"version": "1"}, {"level": 99}, {"level": -1}, {"since": []}]:
+		eq(Game.from_state(g.s.merged(bad, true)), null, "partida no válida: %s" % bad)
+	var broken: Dictionary = g.s.duplicate(true)
+	broken.erase("coins")
+	eq(Game.from_state(broken), null, "un dato perdido no se inventa")
+
+
 func test_helped() -> void:
 	var g = fresh()
 	var c: Vector2i = Map.SPROUTS[0]
@@ -399,6 +538,9 @@ func test_campaign(map_seed: int, route: String) -> void:
 	var coins: int = b.g.s.coins
 	check(b.g.apply({"op": "claim"}, b.now).error == "claimed" and b.g.s.coins == coins, "trofeo único")
 	check(b.g.apply({"op": "buy", "kind": "seed", "item": "radish", "count": 1}, b.now).ok, "se sigue jugando")
+	b.play_on()
+	eq([b.g.s.level, b.g.s.version, b.g.s.claimed], [Cat.MAX_LEVEL, Game.STATE_VERSION, true], "hasta el último nivel")
+	eq(b.rejected, [], "sin órdenes rechazadas después del trofeo")
 	b.on_op = Callable()
 	for l in b.log_lines:
 		print("    ", l)
