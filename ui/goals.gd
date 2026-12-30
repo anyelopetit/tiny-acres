@@ -106,23 +106,31 @@ static func grow(farm,crop:String):
 	elif near.has("dry"): farm.point_at(near.dry,"%s · Toca para regar"%name)
 	elif near.has("growing"): farm.point_at(near.growing,"%s · Está creciendo"%name)
 	elif farm.game.s.seeds.get(crop,0)==0: market(farm,crop,false)
+	elif farm.game.active_crops()>=Cat.CROP_LIMIT[farm.game.s.level]: farm.message("Límite de cultivos · Cosecha para sembrar más")
 	else:
 		farm.choose(crop)
-		farm.point_at(near.get("tilled",Map.EXIT),"%s · Toca %s"%[name,"el surco para sembrar" if near.has("tilled") else "el suelo libre para labrar y sembrar"])
+		if near.has("tilled"): return farm.point_at(near.tilled,"%s · Toca el surco para sembrar"%name)
+		var free:=nearest(farm,func(c): return farm.game.walkable(c) and farm.game.obstacle_at(c)=="" and farm.game.placed_at(c)=="" and not farm.game.s.plots.has(farm.Game.key(c)) and c!=Map.EXIT)
+		if free.x<0: clear(farm,"weed")
+		else: farm.point_at(free,"%s · Toca aquí para labrar y sembrar"%name)
 
-static func clear(farm,kind:String):
+## Casilla propia más cercana que cumple la condición y a la que se puede llegar.
+static func nearest(farm,test:Callable)->Vector2i:
 	var spots:=[]
 	for key in farm.game.s.sectors:
 		var start:Vector2i=farm.Game.cell_of(key)*Map.SECTOR
 		for i in Map.SECTOR*Map.SECTOR:
 			var c:=start+Vector2i(i%Map.SECTOR,i/Map.SECTOR)
-			if farm.game.obstacle_at(c)==kind: spots.append(c)
+			if test.call(c): spots.append(c)
 	spots.sort_custom(func(a,b): return farm.player.distance_squared_to(a)<farm.player.distance_squared_to(b))
 	for c in spots.slice(0,12):
-		if not farm.game.path(farm.player,c).is_empty():
-			farm.point_at(c,"Toca aquí para despejar · %d de energía"%farm.game.clear_cost(kind))
-			return
-	farm.message("No queda ninguno cerca · Compra otro terreno")
+		if not farm.game.path(farm.player,c).is_empty(): return c
+	return Vector2i(-1,-1)
+
+static func clear(farm,kind:String):
+	var c:=nearest(farm,func(at): return farm.game.obstacle_at(at)==kind)
+	if c.x<0: farm.message("No queda ninguno cerca · Compra otro terreno")
+	else: farm.point_at(c,"Toca aquí para despejar · %d de energía"%farm.game.clear_cost(kind))
 
 static func land(farm):
 	var best:=Vector2i(-1,-1)

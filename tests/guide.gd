@@ -63,6 +63,20 @@ func run():
 	assert(view.game.obstacle_at(view.signs.mark)=="tree")
 	await shot("ir")
 	calm()
+	# Para sembrar señala una casilla que de verdad se puede labrar.
+	s.plots={}
+	s.seeds={"carrot":3}
+	Goals.go(view,"harvest_carrot",5)
+	var trial=view.Game.from_state(s)
+	assert(trial.apply({"op":"till","x":view.signs.mark.x,"y":view.signs.mark.y},s.time).ok)
+	calm()
+	# Con todo labrado, primero hay que quitar maleza.
+	for x in range(29,34):
+		for y in range(29,34): s.plots["%d,%d"%[x,y]]={"crop":"radish","watered_at":-1}
+	s.level=15
+	Goals.go(view,"harvest_carrot",5)
+	assert(view.game.obstacle_at(view.signs.mark)=="weed")
+	calm()
 	# Contadores.
 	s.level=10
 	for amount in [5,40,80]:
@@ -118,6 +132,17 @@ func run():
 		view.levelup.hide()
 		assert(view.send(op) and not view.levelup.visible and view.game.s.coins==coins)
 		assert(main.campaign_save.read().state.level==level+1)
+	# También celebra si se sube al entregar un pedido.
+	s=view.game.s
+	s.claimed=true
+	s.xp=view.Cat.XP_TO_LEAVE[s.level]-1
+	for id in s.orders[0].goods: s.items[id]=s.orders[0].goods[id]
+	var level_before:int=s.level
+	view.show_page("Pedidos")
+	view.workshop.execute({"op":"deliver_order","index":0})
+	assert(view.game.s.level==level_before+1 and view.levelup.visible and not view.workshop.visible)
+	view.levelup.hide()
+	assert(view.hud.visible)
 	view.show_page("Misiones")
 	await shot("misiones")
 	print("PASS: objetivos, contadores, recursos, ayuda y celebración de nivel")

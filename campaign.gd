@@ -300,8 +300,9 @@ func send(op:Dictionary)->bool:
 	rewards.outcome(self,op,before,r)
 	if online: online.changed()
 	# La guía inicial tiene su propia pantalla de premio.
-	if game.s.level>before.level and (hud.visible or journal.visible):
+	if game.s.level>before.level and (hud.visible or busy()):
 		journal.hide()
+		workshop.hide()
 		levelup.open(self)
 	if op.op in ["water","clear"]: Notice.ask()
 	panel.hide()
