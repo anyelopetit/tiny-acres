@@ -1,0 +1,12 @@
+[config]
+name="Harvest"
+binary="Harvest.xcframework"
+initialization="harvest_init"
+deinitialization="harvest_deinit"
+
+[dependencies]
+linked=[]
+embedded=[]
+system=["UserNotifications.framework"]
+capabilities=[]
+files=[]

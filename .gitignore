@@ -9,3 +9,5 @@ build/
 .env
 .env.*
 android/.build_version
+ios/plugins/harvest/Harvest.xcframework/
+supabase/.temp/

@@ -48,9 +48,11 @@ supabase/run_tests.sh "$G" --script tests/friends.gd
 
 La primera comprueba las reglas del servidor. La segunda juega con dos personas y un segundo teléfono. `supabase/tests_server.ts` sustituye a Supabase y ejecuta las migraciones en un Postgres temporal; el servicio real hay que probarlo aparte.
 
-# Avisos de cosecha en Android
+# Avisos de cosecha
 
-Al regar por primera vez Android pide permiso para notificar. Al salir del juego, `notice.gd` programa un aviso por cada grupo de cultivos que madura a la vez; al volver, los quita. No hace falta servidor. Android puede retrasar unos minutos los cultivos cortos y hasta una hora los largos. Un reinicio del teléfono borra los avisos pendientes. En iPhone todavía no hay avisos.
+Al regar por primera vez el teléfono pide permiso para notificar. Al salir del juego, `notice.gd` programa un aviso por cada grupo de cultivos que madura a la vez; al volver, los quita. No hace falta servidor. En Android los cultivos cortos pueden retrasarse unos minutos y los largos hasta una hora, y un reinicio del teléfono borra los avisos pendientes.
+
+## Android
 
 El código nativo es `android/Harvest.java` y se incluye con la plantilla de Gradle:
 
@@ -59,3 +61,15 @@ GODOT="$G" tools/android.sh build/tiny.apk
 ```
 
 Cada push compila el APK en GitHub Actions y prueba el aviso en un emulador (`tools/android_notice.sh`).
+
+## iPhone
+
+El código nativo es `ios/plugins/harvest/Harvest.mm`. `notice.gd` deja la petición de permiso y el plan en `user://` y ese código los pasa al sistema.
+
+```sh
+GODOT="$G" tools/ios.sh
+```
+
+Compila los avisos y crea `build/ios/TinyAcres.xcodeproj`. Para instalarlo, abrirlo en Xcode, elegir el equipo en Signing & Capabilities y ejecutar con el iPhone conectado. Con un Apple ID gratuito caduca a los 7 días y se reinstala igual, sin borrar la app para conservar la partida.
+
+La plantilla de Godot 4.5.1 para el simulador solo trae x86_64, así que el juego completo no arranca en los simuladores arm64: hay que probarlo en un iPhone.

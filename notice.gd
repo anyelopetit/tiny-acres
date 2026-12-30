@@ -1,7 +1,6 @@
 extends RefCounted
 ## Avisos de cosecha con el juego cerrado. Los programa el teléfono, sin servidor ni conexión.
-## Android usa android/Harvest.java. En iOS y en el ordenador no hace nada.
-# ponytail: falta iOS; necesita un complemento nativo con UNUserNotificationCenter.
+## Android usa android/Harvest.java. En iPhone se dejan dos archivos que lee ios/plugins/harvest.
 
 const Cat := preload("res://core/catalog.gd")
 const PERMISSION := "android.permission.POST_NOTIFICATIONS"
@@ -15,6 +14,8 @@ const NAMES := {"radish": ["rábano", "rábanos"], "carrot": ["zanahoria", "zana
 static func ask() -> void:
 	if OS.get_name() == "Android" and not OS.get_granted_permissions().has(PERMISSION):
 		OS.request_permission(PERMISSION)
+	elif OS.get_name() == "iOS" and not FileAccess.file_exists("user://notices.ask"):
+		_write("user://notices.ask", "1")
 
 
 ## Lista de {at, text} para los cultivos que aún crecen.
@@ -50,7 +51,16 @@ static func _java() -> Array:
 	return [harvest, Engine.get_singleton("AndroidRuntime").getApplicationContext()] if harvest else []
 
 
+static func _write(path: String, text_value: String) -> void:
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f:
+		f.store_string(text_value)
+
+
 static func schedule(state: Dictionary) -> void:
+	if OS.get_name() == "iOS":
+		_write("user://notices.json", JSON.stringify(plan(state, int(Time.get_unix_time_from_system()))))
+		return
 	var java := _java()
 	if java.is_empty():
 		return
