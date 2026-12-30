@@ -4,6 +4,12 @@
 
 Prototipo horizontal en Godot 4.5.1 estable, GDScript, renderizador Compatibility. Usar las plantillas estándar 4.5.1.stable de la misma versión. [Plan](PLAN_MVP.md) · [Referencias](docs/referencias) · [Issue de arranque](https://github.com/anyelopetit/tiny-acres/issues/1).
 
+## Entrada y primera cosecha
+
+El juego arranca en `boot.tscn`. La bienvenida permite omitir las tres tarjetas y entrar como invitado. En una finca nueva, el tutorial utiliza la campaña real y se reanuda desde el guardado. Se puede saltar sin perder lo conseguido. Las campañas anteriores siguen disponibles desde el menú.
+
+[Capturas en Godot](docs/qa-assets/inicio) · [Configurar Google y Facebook y prompt para Claude](docs/ACTIVAR_OAUTH.md)
+
 ## Ejecutar en macOS
 
 Desde la raíz, con el editor instalado en la caché local de desarrollo, ejecutar en zsh
