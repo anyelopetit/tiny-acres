@@ -3,6 +3,9 @@ extends MarginContainer
 const Game = preload("res://game.gd")
 const Store = preload("res://store.gd")
 var disk = Store.new()
+const CoreGame = preload("res://core/game.gd")
+const CoreSave = preload("res://core/save.gd")
+var campaign_save
 var state: Dictionary
 var menu := VBoxContainer.new()
 var notice: Label
@@ -36,6 +39,8 @@ func _ready():
 	theme.default_font = TextFont
 	theme.default_font_size = 22
 	resized.connect(queue_redraw)
+	if campaign_save == null:
+		campaign_save = CoreSave.new(disk.prefix+".json")
 	state = disk.restore()
 	var center := CenterContainer.new()
 	add_child(center)
@@ -114,8 +119,10 @@ func home():
 	var old := menu.get_child(0)
 	old.replace_by(logo)
 	old.queue_free()
-	button("Nueva partida", start).disabled = state.seed != 0
-	button("Continuar", summary).disabled = state.seed == 0
+	button("Nueva partida", new_campaign)
+	button("Continuar", open_campaign).disabled = not campaign_save.exists()
+	if state.seed != 0:
+		button("Continuar versión 0.2", summary)
 	button("Ajustes", settings)
 	button("Taller de arte", workshop)
 
@@ -201,3 +208,44 @@ func workshop():
 		preview.queue_free()
 		menu.show()
 	)
+
+func new_campaign():
+	if not campaign_save.exists():
+		open_campaign()
+		return
+	title("Nueva partida")
+	label("Se archivará la campaña actual.")
+	button("Archivar y comenzar", restart_campaign)
+	button("Cancelar", home)
+
+func restart_campaign():
+	if campaign_save.archive()!=OK:
+		notice.text="No se pudo archivar la partida."
+		return
+	open_campaign()
+
+func open_campaign():
+	var result:Dictionary=campaign_save.read()
+	var game
+	match result.status:
+		"none":
+			game=CoreGame.create(randi(),int(Time.get_unix_time_from_system()))
+			if campaign_save.write(game.s)!=OK:
+				notice.text="No se pudo guardar la finca."
+				return
+		"ok","recovered":
+			game=CoreGame.from_state(result.state)
+		"damaged":
+			notice.text="Guardado dañado. Se conservan las copias."
+			return
+	if game==null:
+		notice.text="Versión de partida incompatible."
+		return
+	var view=preload("res://campaign.gd").new()
+	view.game=game
+	view.save=campaign_save
+	view.host=self
+	menu.hide()
+	add_child(view)
+	if result.status=="recovered":
+		view.message("Copia anterior recuperada")
