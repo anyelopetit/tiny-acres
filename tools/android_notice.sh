@@ -13,7 +13,7 @@ mkdir -p "$ANDROID_AVD_HOME"
 echo no | "$bin/avdmanager" create avd -n finca -k "$image" --force >/dev/null
 PATH=$ANDROID_HOME/platform-tools:$PATH
 "$ANDROID_HOME/emulator/emulator" -avd finca -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -skin 1080x1920 >"$out/emulator.log" 2>&1 &
-trap 'timeout 20 adb logcat -d -s godot:* AndroidRuntime:* >"$out/logcat.txt" 2>/dev/null || true; timeout 20 adb emu kill >/dev/null 2>&1 || true' EXIT
+trap 'timeout 20 adb logcat -d >"$out/logcat.txt" 2>/dev/null || true; timeout 20 adb emu kill >/dev/null 2>&1 || true' EXIT
 timeout 300 adb wait-for-device
 timeout 300 adb shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done'
 app=com.anyelopetit.tinyacres
@@ -21,9 +21,10 @@ adb install "$apk"
 shot() { adb exec-out screencap -p >"$out/$1.png"; }
 # Coordenadas del lienzo de 960 × 540 en una pantalla de 1920 × 1080.
 tap() { adb shell input tap $(($1 * 2)) $(($2 * 2)); sleep "${3:-3}"; }
-adb shell monkey -p $app -c android.intent.category.LAUNCHER 1 >/dev/null
-sleep 30
+adb shell monkey -p $app -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+sleep 25
 shot 1-inicio
+adb shell pidof $app >/dev/null || { echo "FALLA: el juego no arranca"; exit 1; }
 tap 478 404
 shot 2-intro
 tap 892 39
