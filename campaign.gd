@@ -3,8 +3,6 @@ const Game=preload("res://core/game.gd")
 const Cat=Game.Cat
 const Map=Game.Map
 const V=preload("res://catalogs/visual.gd")
-const Grass=preload("res://assets/terrain/pradera.png")
-const Wild=preload("res://assets/wild.png")
 const Houses=preload("res://assets/houses.png")
 const Soil=preload("res://assets/terrain/surcos.png")
 const Plants=preload("res://assets/plants.png")
@@ -47,7 +45,7 @@ var cells:=[]
 var frozen:=false
 var walking:=false
 var feedback:=Label.new()
-var ground:=Node2D.new()
+var ground:=preload("res://terrain.gd").new()
 var cached_phase:={}
 var stride:=0.0
 
@@ -59,8 +57,7 @@ func _ready():
 	mouse_filter=MOUSE_FILTER_IGNORE
 	add_child(board)
 	board.add_child(ground)
-	ground.texture_repeat=CanvasItem.TEXTURE_REPEAT_ENABLED
-	ground.draw.connect(paint_ground)
+	ground.setup(self)
 	board.draw.connect(paint)
 	board.move_child(ground,0)
 	ground.show_behind_parent=true
@@ -197,7 +194,7 @@ func refresh():
 		cached_phase=phases
 		board.set_meta("revision",s.rev)
 		board.queue_redraw()
-		ground.queue_redraw()
+		ground.refresh()
 
 func tick():
 	if frozen: return
@@ -218,8 +215,8 @@ func _notification(what):
 func identify(op:Dictionary):
 	if not op.has("id"): op.id=Crypto.new().generate_random_bytes(16).hex_encode()
 
-func send(op:Dictionary):
-	if frozen: return
+func send(op:Dictionary)->bool:
+	if frozen: return false
 	identify(op)
 	var before:Dictionary=game.s.duplicate(true)
 	var r:Dictionary=game.apply(op,now())
@@ -227,14 +224,14 @@ func send(op:Dictionary):
 		message(problem(r.error))
 		feedback.text=info.text
 		feedback.show()
-		return
+		return false
 	if save.write(game.s)!=OK:
 		game=Game.from_state(before)
 		frozen=true
 		panel.hide()
 		message("Error al guardar. Vuelve al menú.")
 		refresh()
-		return
+		return false
 	var text:="Listo"
 	for e in r.events:
 		match e.type:
@@ -251,6 +248,7 @@ func send(op:Dictionary):
 		player=Map.EXIT
 		actor.position=Map.to_screen(player)
 	refresh()
+	return true
 
 func problem(code:String)->String:
 	return {"level":"Nivel insuficiente","no_energy":"Sin energía","no_water":"Recarga agua en la casa","no_seeds":"Compra semillas en Mercado",
@@ -283,7 +281,8 @@ func _process(delta):
 		hit=true
 		pending.from_x=player.x
 		pending.from_y=player.y
-		send(pending)
+		if send(pending) and host.state.vibration and OS.has_feature("mobile"):
+			Input.vibrate_handheld(25)
 	if phase>=1:
 		animation=""
 		pending={}
@@ -382,42 +381,6 @@ func tap(c:Vector2i):
 
 func draw_tile(tex,region,point,anchor):
 	board.draw_texture_rect_region(tex,Rect2(point-Vector2(anchor),region.size),region)
-
-func paint_ground():
-	var s:Dictionary=game.s
-	var points:=PackedVector2Array()
-	var uv:=PackedVector2Array()
-	for c in [Vector2i.ZERO,Vector2i(Map.SIZE,0),Vector2i.ONE*Map.SIZE,Vector2i(0,Map.SIZE)]:
-		var p:=Map.to_screen(c)-Vector2(0,16)
-		points.append(p)
-		uv.append(p/Grass.get_size())
-	ground.draw_polygon(points,PackedColorArray([Color.WHITE]),uv,Grass)
-	for depth in range(Map.SIZE*2-1):
-		for x in range(maxi(0,depth-Map.SIZE+1),mini(Map.SIZE,depth+1)):
-			var c:=Vector2i(x,depth-x)
-			var p:=Map.to_screen(c)
-			var r:=absi(hash(Vector3i(x,c.y,s.seed)))
-			var kind:String=game.obstacle_at(c)
-			if not Map.INNER.has_point(c):
-				kind={"forest":"tree","river":"river","hill":"rock"}[Map.terrain(c,s.seed)]
-			if kind=="river":
-				ground.draw_colored_polygon(PackedVector2Array([p+Vector2(-32,0),p+Vector2(0,-16),p+Vector2(32,0),p+Vector2(0,16)]),Color("56bdec"))
-			elif kind=="weed":
-				var tuft:=p+Vector2(r%17-8,(r>>6)%9-4)
-				for j in 3:
-					var foot:=tuft+Vector2(j*3,absi(j-1))
-					ground.draw_line(foot,foot+Vector2(j*2-2,-5-r%4),Color("498736"),3)
-					ground.draw_rect(Rect2(foot+Vector2(j*2-3,-6-r%4),Vector2(2,2)),Color("d3ec79"))
-			elif kind!="":
-				var tile:int={"tree":r%4,"rock":4,"log":5}[kind]
-				ground.draw_texture_rect_region(Wild,Rect2(p-Vector2(V.TREE),Vector2(96,96)),V.region(tile+8*(r%3),96,8))
-	for key in s.sectors:
-		var sector:=Game.cell_of(key)
-		var start:=Map.to_screen(sector*Map.SECTOR)-Vector2(0,16)
-		for d in Map.DIRS:
-			if not s.sectors.has(Game.key(sector+d)):
-				var edge:=Map.to_screen(Vector2i(maxi(0,d.x),maxi(0,d.y))*Map.SECTOR)
-				ground.draw_dashed_line(start+edge,start+edge+Map.to_screen(Vector2i(absi(d.y),absi(d.x))*Map.SECTOR),Color("fff2d5"),2,6)
 
 func paint():
 	var s:Dictionary=game.s

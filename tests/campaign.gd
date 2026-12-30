@@ -22,6 +22,14 @@ func run():
 	var save=main.campaign_save
 	var seed_value=view.game.s.seed
 	await shot("farm")
+	if DisplayServer.get_name()!="headless":
+		# Con el mapa alejado. Antes de dividir el terreno eran unas 12.900.
+		view.zoom_by(0.1)
+		for i in 3: await process_frame
+		var calls:=Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
+		assert(calls<400,"%d llamadas de dibujo"%calls)
+		print("Llamadas de dibujo con el mapa alejado: %d"%calls)
+		view.zoom_by(1.7)
 	var water=view.game.s.water
 	var c:=Map.SPROUTS[0]
 	for pressed in [true,false]:
