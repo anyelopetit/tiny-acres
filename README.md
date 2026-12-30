@@ -8,7 +8,7 @@ Prototipo horizontal en Godot 4.5.1 estable, GDScript, renderizador Compatibilit
 
 El juego arranca en `boot.tscn`. La bienvenida permite omitir las tres tarjetas y entrar como invitado. En una finca nueva, el tutorial utiliza la campaña real y se reanuda desde el guardado. Se puede saltar sin perder lo conseguido. Las campañas anteriores siguen disponibles desde el menú.
 
-[Capturas en Godot](docs/qa-assets/inicio) · [Configurar Google y Facebook y prompt para Claude](docs/ACTIVAR_OAUTH.md)
+[Capturas en Godot](docs/qa-assets/inicio) · [Configurar Google y Facebook y prompt para Claude](docs/ACTIVAR_OAUTH.md) · [Jugar en línea y avisos de cosecha](docs/JUGAR_EN_LINEA.md)
 
 ## Ejecutar en macOS
 
@@ -55,8 +55,8 @@ Configurar SDK de Android, JDK y firma de depuración en Godot. Para iOS usar ma
 
 ```sh
 mkdir -p build/ios
-"$G" --headless --export-debug Android build/tiny.apk
-"$G" --headless --export-debug iOS build/ios/TinyAcres.xcodeproj
+GODOT="$G" tools/android.sh build/tiny.apk
+GODOT="$G" tools/ios.sh
 ```
 
 El paquete PCK acredita la carga de recursos. Para cerrar el issue probar cada plataforma sin red, crear partida, ajustar volumen y vibración, suspender, terminar el proceso, reabrir y verificar semilla y ajustes. Comprobar recortes de pantalla y orientación en ambos sentidos, además de recuperación en una partida desechable. Registrar dispositivo, sistema y versión.

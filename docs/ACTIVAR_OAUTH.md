@@ -1,6 +1,6 @@
 # Activar Google y Facebook en Tiny Acres
 
-La aplicación funciona como invitado sin conexión. Para activar el acceso externo se necesitan aplicaciones de proveedor y un servidor HTTPS. No hay sincronización en la nube. Cada identidad abre una campaña local independiente. El identificador recibido no es un token para autorizar operaciones en un servidor. El vestuario y los ajustes siguen siendo del dispositivo.
+La aplicación funciona como invitado sin conexión. Para activar el acceso externo se necesitan aplicaciones de proveedor y un servidor HTTPS. La copia en la nube y los amigos usan otra cuenta, independiente de este acceso ([Jugar en línea](JUGAR_EN_LINEA.md)). Cada identidad abre una campaña local independiente. El identificador recibido no es un token para autorizar operaciones en un servidor. El vestuario y los ajustes siguen siendo del dispositivo.
 
 ## Prompt para Claude
 

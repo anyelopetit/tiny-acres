@@ -7,6 +7,7 @@ const Map := preload("../core/world_map.gd")
 const Game := preload("../core/game.gd")
 const Save := preload("../core/save.gd")
 const Bot := preload("bot.gd")
+const Notice := preload("../notice.gd")
 const T0 := 1_800_000_000
 const SEEDS := [11, 2026, 98765]
 const ROUTES := {
@@ -33,8 +34,8 @@ func eq(a: Variant, b: Variant, what: String) -> void:
 func _init() -> void:
 	var wanted := OS.get_cmdline_user_args()
 	if wanted.is_empty():
-		wanted = ["map", "invest", "tutorial", "market", "farming", "energy", "atomic", "expansion",
-			"house_works", "building", "production", "orders", "saving"]
+		wanted = ["map", "invest", "tutorial", "market", "farming", "helped", "energy", "atomic", "expansion",
+			"house_works", "building", "production", "orders", "saving", "notices"]
 		for map_seed in SEEDS:
 			for r in ROUTES:
 				wanted.append("campaign:%d:%s" % [map_seed, r])
@@ -349,6 +350,31 @@ func test_saving() -> void:
 	eq(Game.from_state({"version": 99}), null, "versión desconocida")
 	eq(save.archive(), OK, "apartar para partida nueva")
 	eq(save.read().status, "none", "listo para empezar de nuevo")
+
+
+func test_helped() -> void:
+	var g = fresh()
+	var c: Vector2i = Map.SPROUTS[0]
+	var op := {"op": "helped", "x": c.x, "y": c.y, "at": T0 + 100, "id": "help-1"}
+	var water: int = g.s.water
+	eq(err(g, op, T0 + 130), "", "riego de un amigo")
+	eq([g.s.water, g.stat("water"), g.s.plots[Game.key(c)].watered_at], [water, 0, T0 + 100], "sin gastar agua y desde su hora")
+	eq(err(g, op, T0 + 140), "", "aviso repetido")
+	eq(err(g, {"op": "helped", "x": c.x, "y": c.y, "at": T0}, T0 + 140), "not_dry", "ya regada")
+	c = Map.SPROUTS[1]
+	eq(err(g, {"op": "helped", "x": c.x, "y": c.y, "at": T0 + 9999}, T0 + 150), "", "reloj adelantado")
+	eq(g.s.plots[Game.key(c)].watered_at, T0 + 150, "nunca en el futuro")
+
+
+func test_notices() -> void:
+	var g = fresh()
+	eq(Notice.plan(g.s, T0), [], "sin regar no hay avisos")
+	for i in 3:
+		g.s.plots[Game.key(Map.SPROUTS[i])].watered_at = T0 + i * 10
+	g.s.plots["30,30"] = {"crop": "carrot", "watered_at": T0}
+	eq(Notice.plan(g.s, T0), [{"at": T0 + 80, "text": "Ya puedes cosechar 3 rábanos. ¡Tu finca te espera!"},
+		{"at": T0 + 300, "text": "Tu zanahoria ya se puede cosechar. ¡Tu finca te espera!"}], "un aviso por cosecha")
+	eq(Notice.plan(g.s, T0 + 300), [], "lo maduro no avisa otra vez")
 
 
 func _damage(p: String) -> void:

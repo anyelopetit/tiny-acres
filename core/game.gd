@@ -104,6 +104,7 @@ func _run(op: Dictionary) -> String:
 		"till": return _near(op, c, _till)
 		"sow": return _near(op, c, _sow.bind(str(op.get("crop", ""))))
 		"water": return _near(op, c, _water)
+		"helped": return _helped(c, int(op.get("at", s.time)))
 		"harvest": return _near(op, c, _harvest)
 		"clear": return _near(op, c, _clear)
 		"sow_many": return _many(op, "sow")
@@ -392,6 +393,14 @@ func _water(c: Vector2i) -> String:
 	s.water -= 1
 	s.plots[key(c)].watered_at = s.time
 	_count("water")
+	return ""
+
+
+## Riego de un amigo: no gasta agua y cuenta desde que ocurrió, aunque la finca estuviera cerrada.
+func _helped(c: Vector2i, at: int) -> String:
+	if plot_state(c) != "dry":
+		return "not_dry"
+	s.plots[key(c)].watered_at = clampi(at, s.started, s.time)
 	return ""
 
 
