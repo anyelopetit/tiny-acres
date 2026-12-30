@@ -6,6 +6,8 @@ var disk = Store.new()
 const CoreGame = preload("res://core/game.gd")
 const CoreSave = preload("res://core/save.gd")
 var campaign_save
+var net:=preload("res://net.gd").new()
+const Notice=preload("res://notice.gd")
 var state: Dictionary
 var menu := VBoxContainer.new()
 var notice: Label
@@ -35,6 +37,8 @@ func _draw():
 	draw_rect(Rect2(width * 0.5 - 52, 5, 104, 125), Color("#103b32"))
 
 func _ready():
+	add_child(net)
+	Notice.clear()
 	theme = Theme.new()
 	theme.default_font = TextFont
 	theme.default_font_size = 22
@@ -170,6 +174,10 @@ func flush_volume() -> bool:
 func _notification(what):
 	if what == NOTIFICATION_APPLICATION_PAUSED:
 		flush_volume()
+		if campaign_save != null:
+			Notice.schedule(campaign_save.read().state)
+	if what == NOTIFICATION_APPLICATION_RESUMED:
+		Notice.clear()
 
 func toggle(key: String):
 	if flush_volume() and update_value(key, not state[key]):

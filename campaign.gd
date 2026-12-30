@@ -1,6 +1,7 @@
 extends Control
 const Game=preload("res://core/game.gd")
 const Cat=Game.Cat
+const Notice=preload("res://notice.gd")
 const Map=Game.Map
 const V=preload("res://catalogs/visual.gd")
 const Houses=preload("res://assets/houses.png")
@@ -49,6 +50,8 @@ var feedback:=Label.new()
 var ground:=preload("res://terrain.gd").new()
 var cached_phase:={}
 var stride:=0.0
+var online
+var page:=""
 
 func now()->int:
 	return int(Time.get_unix_time_from_system())
@@ -100,7 +103,7 @@ func _ready():
 	var bar:=HBoxContainer.new()
 	bar.alignment=BoxContainer.ALIGNMENT_CENTER
 	ui.add_child(bar)
-	var icons:={"Semillas":10,"Mercado":13,"Misiones":14,"Construir":4,"Pedidos":11,"Acciones":1}
+	var icons:={"Semillas":10,"Mercado":13,"Misiones":14,"Construir":4,"Pedidos":11,"Acciones":1,"Amigos":12}
 	for title in icons:
 		var b:=button(bar,title,show_page.bind(title))
 		b.icon=preload("res://catalogs/art.gd").sprite(icons[title],true)
@@ -127,6 +130,10 @@ func _ready():
 	panel.hide()
 	tick()
 	align_board()
+	if save!=null:
+		online=preload("res://online.gd").new()
+		online.view=self
+		add_child(online)
 
 func skin(code:String)->StyleBoxFlat:
 	var s:=StyleBoxFlat.new()
@@ -185,6 +192,10 @@ func refresh():
 		if not placement.is_empty(): info.text="Toca la esquina del terreno · Acciones para cancelar"
 		if walking: info.text="Caminar · Acciones para volver a cultivar"
 		if brush!="": info.text="Arrastra por los cultivos · Acciones para cancelar"
+	redraw()
+
+func redraw():
+	var s:Dictionary=game.s
 	var phases:={}
 	for key in s.plots:
 		var plot:Dictionary=s.plots[key]
@@ -206,7 +217,9 @@ func tick():
 		if save.write(game.s)!=OK:
 			frozen=true
 			message("No se guardó la obra. Vuelve al menú.")
-		else: message("Obra terminada")
+		else:
+			message("Obra terminada")
+			if online: online.changed()
 	refresh()
 
 func _notification(what):
@@ -243,6 +256,8 @@ func send(op:Dictionary)->bool:
 			"work_done": text="Obra terminada"
 			"trophy": text="¡Trofeo de la cosecha!"
 	message(text)
+	if online: online.changed()
+	if op.op=="water": Notice.ask()
 	panel.hide()
 	placement.clear()
 	if not game.walkable(player):
@@ -250,6 +265,24 @@ func send(op:Dictionary)->bool:
 		actor.position=Map.to_screen(player)
 	refresh()
 	return true
+
+## Cambio que no pide el jugador, como el riego de un amigo. No toca paneles ni la acción en curso.
+func quiet(op:Dictionary)->String:
+	if frozen: return "save"
+	var before:Dictionary=game.s.duplicate(true)
+	var r:Dictionary=game.apply(op,now())
+	if not r.ok: return r.error
+	if save.write(game.s)!=OK:
+		game=Game.from_state(before)
+		return "save"
+	refresh()
+	return "" if not r.get("repeated",false) else "repeated"
+
+func reopen():
+	set_process(false)
+	hide()
+	queue_free()
+	host.open_campaign()
 
 func problem(code:String)->String:
 	return {"level":"Nivel insuficiente","no_energy":"Sin energía","no_water":"Recarga agua en la casa","no_seeds":"Compra semillas en Mercado",
@@ -455,6 +488,7 @@ func rotate():
 func show_page(title:String):
 	if animation!="" or not route.is_empty() or frozen: return
 	fingers.clear()
+	page=title
 	feedback.hide()
 	for child in choices.get_children():
 		choices.remove_child(child)
@@ -465,6 +499,7 @@ func show_page(title:String):
 	scroll.scroll_vertical=0
 	line(title+" · "+str(s.coins)+" oro")
 	match title:
+		"Amigos": online.page()
 		"Acciones":
 			row("Cultivar · Cancelar herramienta",mode.bind({}))
 			row("Caminar sin labrar",mode.bind({},"walk"))
