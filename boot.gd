@@ -1,5 +1,6 @@
 extends "res://main.gd"
 const Welcome=preload("res://welcome.gd")
+var auth:=preload("res://auth.gd").new()
 var entry
 var guest_save
 var profile:="guest"
@@ -7,6 +8,9 @@ var profile:="guest"
 func _ready():
 	super()
 	guest_save=campaign_save
+	add_child(auth)
+	auth.authenticated.connect(enter)
+	auth.failed.connect(access_error)
 	if not state.is_empty(): show_entry()
 
 func show_entry():
@@ -14,13 +18,24 @@ func show_entry():
 	entry=Welcome.new()
 	entry.seen=guest_save.exists() or state.seed!=0
 	entry.selected.connect(access)
+	entry.verify.connect(auth.redeem)
+	entry.cancelled.connect(func():
+		auth.cancel()
+		entry.login()
+	)
 	add_child(entry)
 
 func access(provider:String):
 	if provider!="guest":
-		entry.login("Acceso aún sin configurar. Puedes jugar como invitado.")
+		if auth.start(provider): entry.pairing()
 		return
 	enter("guest")
+
+func access_error(note:String):
+	if entry.page=="pairing" and not auth.verifier.is_empty():
+		entry.warning.text=note
+	else:
+		entry.login(note)
 
 func enter(account:String):
 	profile=account
@@ -30,11 +45,13 @@ func enter(account:String):
 	entry=null
 	home()
 	menu.show()
-	if not campaign_save.exists() and state.seed==0:
+	if not campaign_save.exists() and (state.seed==0 or account!="guest"):
 		open_campaign()
 
 func home():
 	super()
+	if profile!="guest" and state.seed!=0:
+		menu.get_child(4).hide()
 	menu.get_child(0).custom_minimum_size.y=60 if state.seed!=0 else 105
 	button("Cambiar cuenta",show_entry)
 

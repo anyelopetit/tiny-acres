@@ -163,3 +163,26 @@ func login(note:="La partida se guarda en este dispositivo."):
 	action("Jugar como invitado",Rect2(278,349,398,57),selected.emit.bind("guest"),"62bd12",29)
 	text(note,Rect2(283,410,388,44),15,DARK,false)
 	action("← Atrás",Rect2(16,15,110,49),splash if seen else intro.bind(2))
+
+signal verify(value:String)
+signal cancelled
+var warning:Label
+
+func pairing():
+	clear("pairing")
+	card("Confirma tu acceso",90,374)
+	text("Termina el acceso en el navegador y escribe el código de ocho números.",Rect2(284,157,386,66),17,DARK,false)
+	code=LineEdit.new()
+	code.max_length=8
+	code.virtual_keyboard_type=LineEdit.KEYBOARD_TYPE_NUMBER
+	code.alignment=HORIZONTAL_ALIGNMENT_CENTER
+	code.placeholder_text="00000000"
+	code.add_theme_font_override("font",ThemeDB.fallback_font)
+	code.add_theme_font_size_override("font_size",25)
+	stage.add_child(code)
+	code.position=Vector2(320,224)
+	code.size=Vector2(313,54)
+	code.text_submitted.connect(verify.emit)
+	warning=text("No compartas el código.",Rect2(280,279,393,42),15,DARK,false)
+	action("Confirmar",Rect2(278,329,398,55),func(): verify.emit(code.text),"62bd12",29)
+	action("Cancelar",Rect2(384,393,186,48),cancelled.emit)

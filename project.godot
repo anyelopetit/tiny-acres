@@ -16,3 +16,5 @@ renderer/rendering_method.mobile="gl_compatibility"
 textures/canvas_textures/default_texture_filter=0
 environment/defaults/default_clear_color=Color(0.055,0.19,0.15,1)
 
+[tiny_acres]
+auth_origin=""

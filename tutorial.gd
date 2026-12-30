@@ -19,6 +19,7 @@ func _ready():
 	farm.hud.hide()
 	resized.connect(position_tour)
 	position_tour()
+	update_guide()
 
 func position_tour():
 	layout()

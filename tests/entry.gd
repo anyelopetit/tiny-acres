@@ -37,6 +37,24 @@ func run():
 	press(w,"← Atrás")
 	press(w,"Omitir")
 	assert(w.page=="login")
+	var auth=main.auth
+	auth.origin=""
+	press(w,"Continuar con Google")
+	assert(w.page=="login" and auth.verifier.is_empty())
+	auth.origin="https://example.invalid"
+	var opened:=[]
+	auth.browser=func(url):
+		opened.append(url)
+		return OK
+	for provider in ["Facebook","Google"]:
+		press(w,"Continuar con "+provider)
+		assert(w.page=="pairing")
+		assert(opened.back()==auth.origin+"/start/"+provider.to_lower()+"?challenge="+auth.verifier.sha256_text())
+		press(w,"Confirmar")
+		assert(w.warning.text.contains("ocho"))
+		await shot("code")
+		press(w,"Cancelar")
+		assert(w.page=="login" and auth.verifier.is_empty())
 	press(w,"Jugar como invitado")
 	await process_frame
 	assert(main.campaign_save.exists())
@@ -81,6 +99,21 @@ func run():
 	press(farm.get_child(-1),"Saltar tutorial")
 	await process_frame
 	assert(farm.hud.visible and farm.game.s.level==0)
+	farm.leave()
+	await process_frame
+	main.show_entry()
+	w=main.entry
+	press(w,"Jugar")
+	assert(w.page=="login")
+	press(w,"Continuar con Google")
+	# Inject the transport result without opening a provider or contacting a live service.
+	auth.request=HTTPRequest.new()
+	auth.add_child(auth.request)
+	var id:="a".repeat(64)
+	auth.complete(HTTPRequest.RESULT_SUCCESS,200,PackedStringArray(),JSON.stringify({"account":id}).to_utf8_buffer(),auth.request)
+	await process_frame
+	assert(main.profile==id and main.campaign_save.path!=main.guest_save.path)
+	assert(main.guest_save.exists() and main.campaign_save.exists())
 	print("PASS entry, resume, harvest, sell, reward, skip")
 	quit()
 

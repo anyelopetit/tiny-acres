@@ -5,3 +5,6 @@ build/
 *.mobileprovision
 .DS_Store
 
+
+.env
+.env.*
