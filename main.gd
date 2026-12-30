@@ -122,7 +122,7 @@ func home():
 	button("Nueva partida", new_campaign)
 	button("Continuar", open_campaign).disabled = not campaign_save.exists()
 	if state.seed != 0:
-		button("Continuar versión 0.2", summary)
+		button("Partida de la versión 0.2", old_farm)
 	button("Ajustes", settings)
 	button("Taller de arte", workshop)
 
@@ -217,6 +217,34 @@ func new_campaign():
 	label("Se archivará la campaña actual.")
 	button("Archivar y comenzar", restart_campaign)
 	button("Cancelar", home)
+
+func old_farm():
+	title("Partida 0.2")
+	label("Puedes pasarla a la campaña nueva. La original se conserva.")
+	button("Pasar a la campaña", confirm_convert)
+	button("Abrir versión 0.2", summary)
+	button("Volver", home)
+
+func confirm_convert():
+	title("Pasar a la campaña")
+	label("Conservas nivel, oro, objetos, terrenos y edificios.\nEl mapa cambia: los adornos quedan guardados.")
+	if campaign_save.exists():
+		label("Se archivará la campaña actual.")
+	button("Convertir", convert_farm)
+	button("Cancelar", old_farm)
+
+func convert_farm():
+	var game=preload("res://convert.gd").convert(state,int(Time.get_unix_time_from_system()))
+	if game==null:
+		notice.text="No se pudo convertir la partida."
+		return
+	if campaign_save.exists() and campaign_save.archive()!=OK:
+		notice.text="No se pudo archivar la campaña."
+		return
+	if campaign_save.write(game.s)!=OK:
+		notice.text="No se pudo guardar la finca."
+		return
+	open_campaign()
 
 func restart_campaign():
 	if campaign_save.archive()!=OK:
