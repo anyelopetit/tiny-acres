@@ -1,0 +1,11 @@
+project_id = "tiny-acres"
+
+[api]
+schemas = ["public"]
+max_rows = 1000
+
+[auth]
+site_url = "http://localhost"
+# Cada finca entra con una cuenta anónima y se recupera con un código de un solo uso.
+enable_anonymous_sign_ins = true
+jwt_expiry = 3600
