@@ -28,7 +28,9 @@ El menú crea una única finca. Nueva partida se deshabilita al crearla para pro
 
 - La campaña de Nueva partida y Continuar usa `campaign.gd`. Todo el estado de juego, las órdenes, las consultas, el mapa y los precios proceden de `core/`. El archivo `user://farm.json` tiene respaldo `.bak`. Nueva partida pide confirmación antes de archivar la anterior como `.old`.
 - Toca un brote para regar, una cosecha madura para recoger o el suelo libre para labrar. En Acciones puedes caminar, recargar en casa y elegir una herramienta de arrastre. Toca una parcela exterior para consultar su compra. Para construir, elige la pieza y toca la esquina del terreno. Revisa el giro antes de confirmar.
-- La versión 0.2 conserva su propia partida y las reglas anteriores en `farm.gd` y `farming.gd`. Si existe, se abre con Continuar versión 0.2. No hay conversión automática. Las secciones de progresión y velocidad de desarrollo más abajo describen esa versión.
+- La versión 0.2 conserva su propia partida y las reglas anteriores en `farm.gd` y `farming.gd`. Si existe, el menú muestra Partida de la versión 0.2, donde se puede abrir o pasar a la campaña con `convert.gd`. La conversión pide confirmación, archiva la campaña actual si la hay y no modifica la partida 0.2. Edificios y cultivos se recolocan en el mapa nuevo y los adornos quedan guardados. La feria local y las ofertas del puesto de la 0.2 no pasan.
+- `terrain.gd` dibuja el terreno por sectores. No añadas dibujos casilla a casilla en `campaign.gd`: la prueba de campaña falla si se superan 400 llamadas de dibujo.
+- Las secciones de progresión y velocidad de desarrollo más abajo describen la versión 0.2.
 - game.gd aplica operaciones sobre el catálogo inicial catalog.json v1.
 - store.gd alterna user://farm0 y user://farm1 con revisión y SHA-256 para detectar daños accidentales. Ante dos copias ilegibles se bloquea la escritura.
 - docs queda fuera de la importación del motor.
@@ -36,6 +38,8 @@ El menú crea una única finca. Nueva partida se deshabilita al crearla para pro
 ```sh
 "$G" --headless --script core_tests/run.gd
 "$G" --script tests/campaign.gd --quit-after 360
+"$G" --script tests/production.gd --quit-after 360
+"$G" --headless --script tests/convert.gd
 "$G" --headless --script tests.gd --quit-after 60
 "$G" --script tests.gd --quit-after 60
 mkdir -p build/ios

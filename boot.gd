@@ -63,8 +63,8 @@ func open_campaign():
 	var marker:String=campaign_save.path+".tutorial"
 	if fresh:
 		var flag:=FileAccess.open(marker,FileAccess.WRITE)
-		if flag: flag.store_string("active")
-	if farm.game.s.level!=0 or not FileAccess.file_exists(marker) or FileAccess.get_file_as_string(marker)!="active": return
+		if flag: flag.store_string("active-"+str(farm.game.s.seed))
+	if farm.game.s.level!=0 or not FileAccess.file_exists(marker) or FileAccess.get_file_as_string(marker)!="active-"+str(farm.game.s.seed): return
 	var guide=preload("res://tutorial.gd").new()
 	guide.marker=marker
 	guide.farm=farm

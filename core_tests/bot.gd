@@ -70,21 +70,30 @@ func _affordable(crop: String) -> int:
 
 func _free_plots(n: int) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
-	# Solo filas al sur de la casa: el solar queda libre para las obras.
+	# Primero las filas al sur de la casa. El solar queda libre para las obras.
+	var spots: Array[Vector2i] = []
 	for y in [34, 35, 36, 37, 38]:
 		for x in range(27, 38):
-			if out.size() == n:
-				return out
-			var c := Vector2i(x, y)
-			if g.placed_at(c) != "" or g.obstacle_at(c) in ["tree", "rock", "log"]:
-				continue
-			if g.obstacle_at(c) == "weed":
-				clear(c)
-			if g.plot_state(c) == "":
-				at("till", c)
-			if g.plot_state(c) == "tilled":
-				out.append(c)
+			spots.append(Vector2i(x, y))
+	for c in g._owned_cells():
+		if not Map.PLOT.has_point(c) and c.y != Map.WEST_EXIT.y and not spots.has(c):
+			spots.append(c)
+	for c in spots:
+		if out.size() == n:
+			return out
+		if not g.owns(c) or g.placed_at(c) != "" or g.obstacle_at(c) in ["tree", "rock", "log"] or _front(c):
+			continue
+		if g.obstacle_at(c) == "weed":
+			clear(c)
+		if g.plot_state(c) == "":
+			at("till", c)
+		if g.plot_state(c) == "tilled":
+			out.append(c)
 	return out
+
+
+func _front(c: Vector2i) -> bool:
+	return g.s.placed.values().any(func(b): return Game.front_of(b) == c)
 
 
 func clear(c: Vector2i) -> void:
@@ -160,7 +169,7 @@ func build(kind: String) -> String:
 				cost = 9999
 				break
 			cost += 0 if k == "" else g.clear_cost(k)
-		if cost < best_cost and g.walkable(o + Vector2i(size.x / 2, size.y)):
+		if cost < best_cost and g._route_error(g.house_rect(), {"kind": kind, "x": o.x, "y": o.y, "rot": 0}, "") == "":
 			best = o
 			best_cost = cost
 	for c in g._cells(Rect2i(best, size)):
