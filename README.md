@@ -20,12 +20,16 @@ El menú crea una única finca. Nueva partida se deshabilita al crearla para pro
 
 ## Archivos y pruebas
 
-- main.tscn y main.gd presentan el menú y los ajustes. farm.gd dibuja la finca y farming.gd calcula sus operaciones.
+- La campaña de Nueva partida y Continuar usa `campaign.gd`. Todo el estado de juego, las órdenes, las consultas, el mapa y los precios proceden de `core/`. El archivo `user://farm.json` tiene respaldo `.bak`. Nueva partida pide confirmación antes de archivar la anterior como `.old`.
+- Toca un brote para regar, una cosecha madura para recoger o el suelo libre para labrar. En Acciones puedes caminar, recargar en casa y elegir una herramienta de arrastre. Toca una parcela exterior para consultar su compra. Para construir, elige la pieza y toca la esquina del terreno. Revisa el giro antes de confirmar.
+- La versión 0.2 conserva su propia partida y las reglas anteriores en `farm.gd` y `farming.gd`. Si existe, se abre con Continuar versión 0.2. No hay conversión automática. Las secciones de progresión y velocidad de desarrollo más abajo describen esa versión.
 - game.gd aplica operaciones sobre el catálogo inicial catalog.json v1.
 - store.gd alterna user://farm0 y user://farm1 con revisión y SHA-256 para detectar daños accidentales. Ante dos copias ilegibles se bloquea la escritura.
 - docs queda fuera de la importación del motor.
 
 ```sh
+"$G" --headless --script core_tests/run.gd
+"$G" --script tests/campaign.gd --quit-after 360
 "$G" --headless --script tests.gd --quit-after 60
 "$G" --script tests.gd --quit-after 60
 mkdir -p build/ios

@@ -32,10 +32,11 @@ func run():
 		root.get_texture().get_image().save_png("/tmp/tiny-acres-home.png")
 	assert(scene.menu.get_child(3).disabled)
 	scene.menu.get_child(2).pressed.emit()
-	var farm = scene.state.seed
-	assert(farm > 0)
+	var farm = scene.campaign_save.read().state.seed
+	scene.get_child(-1).leave()
+	assert(scene.campaign_save.exists())
 	scene.home()
-	assert(scene.menu.get_child(2).disabled)
+	assert(not scene.menu.get_child(3).disabled)
 	scene.settings()
 	scene.menu.get_child(3).value = 25
 	scene.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
@@ -45,7 +46,7 @@ func run():
 	scene.home()
 	scene.menu.get_child(3).pressed.emit()
 	var saved = Store.new(path + "ui").restore()
-	assert(saved.seed == farm and saved.volume == 25 and saved.reduced and not saved.vibration)
+	assert(scene.campaign_save.read().state.seed == farm and saved.volume == 25 and saved.reduced and not saved.vibration)
 	print("PASS: save, recovery, duplicate operations, menu, settings and resume")
 	quit()
 
