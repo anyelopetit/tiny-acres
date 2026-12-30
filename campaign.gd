@@ -20,6 +20,7 @@ const Names={"radish":"Rábano","carrot":"Zanahoria","corn":"Maíz","wheat":"Tri
 var game
 var save
 var host
+var hud:=VBoxContainer.new()
 var board:=Node2D.new()
 var actor:=preload("res://avatar.gd").new()
 var player:=Map.EXIT
@@ -68,7 +69,7 @@ func _ready():
 	board.add_child(actor)
 	actor.position=Map.to_screen(player)
 	resized.connect(align_board)
-	var ui:=VBoxContainer.new()
+	var ui:=hud
 	add_child(ui)
 	ui.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	ui.mouse_filter=MOUSE_FILTER_IGNORE

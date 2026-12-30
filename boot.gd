@@ -35,5 +35,32 @@ func enter(account:String):
 
 func home():
 	super()
-	menu.get_child(0).custom_minimum_size.y=105
+	menu.get_child(0).custom_minimum_size.y=60 if state.seed!=0 else 105
 	button("Cambiar cuenta",show_entry)
+
+func open_campaign():
+	var fresh:bool=not campaign_save.exists()
+	super()
+	if menu.visible: return
+	var farm=get_child(-1)
+	var marker:String=campaign_save.path+".tutorial"
+	if fresh:
+		var flag:=FileAccess.open(marker,FileAccess.WRITE)
+		if flag: flag.store_string("active")
+	if farm.game.s.level!=0 or not FileAccess.file_exists(marker) or FileAccess.get_file_as_string(marker)!="active": return
+	var guide=preload("res://tutorial.gd").new()
+	guide.marker=marker
+	guide.farm=farm
+	farm.add_child(guide)
+	guide.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+func _draw():
+	var extent:=Vector2(960,540)*maxf(size.x/960.0,size.y/540.0)
+	draw_texture_rect(Welcome.Valley,Rect2((size-extent)*0.5,extent),false)
+	if menu.visible:
+		var panel:=StyleBoxFlat.new()
+		panel.bg_color=Color("163d31")
+		panel.border_color=Color("733712")
+		panel.set_border_width_all(5)
+		panel.set_corner_radius_all(20)
+		draw_style_box(panel,Rect2((size-Vector2(410,530))*0.5,Vector2(410,530)))

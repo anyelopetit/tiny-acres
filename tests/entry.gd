@@ -40,5 +40,60 @@ func run():
 	press(w,"Jugar como invitado")
 	await process_frame
 	assert(main.campaign_save.exists())
-	print("PASS entry")
+	var farm=main.get_child(-1)
+	var guide=farm.get_child(-1)
+	await shot("water")
+	assert(guide.phase=="water")
+	for c in farm.Map.SPROUTS:
+		await touch_plot(guide,c)
+	await shot("wait")
+	assert(guide.phase=="wait")
+	farm.leave()
+	await process_frame
+	main.open_campaign()
+	farm=main.get_child(-1)
+	guide=farm.get_child(-1)
+	await process_frame
+	assert(guide.phase=="wait")
+	farm.game.tick(farm.now()+farm.Cat.CROPS.radish.time)
+	farm.refresh()
+	guide.stamp=""
+	await shot("pick")
+	assert(guide.phase=="pick")
+	for c in farm.Map.SPROUTS:
+		await touch_plot(guide,c)
+	press(guide,"Mercado")
+	await shot("market")
+	press(guide,"Vender por %d monedas"%(farm.game.item("radish")*farm.Cat.SELL.radish))
+	await shot("claim")
+	press(guide,"Reclamar premio")
+	await shot("reward")
+	assert(main.campaign_save.read().state.level==1)
+	press(guide,"Ir a mi granja")
+	await process_frame
+	assert(farm.hud.visible)
+	farm.leave()
+	await shot("menu")
+	main.restart_campaign()
+	await process_frame
+	await process_frame
+	farm=main.get_child(-1)
+	press(farm.get_child(-1),"Saltar tutorial")
+	await process_frame
+	assert(farm.hud.visible and farm.game.s.level==0)
+	print("PASS entry, resume, harvest, sell, reward, skip")
 	quit()
+
+func touch_plot(guide,c):
+	var xy=guide.stage.get_global_transform()*guide.spot(c)
+	for down in [true,false]:
+		var event:=InputEventMouseButton.new()
+		event.position=xy
+		event.button_index=MOUSE_BUTTON_LEFT
+		event.pressed=down
+		root.push_input(event,true)
+	assert(guide.active(),str(xy))
+	while guide.active():
+		guide.farm._process(0.1)
+	await process_frame
+	await process_frame
