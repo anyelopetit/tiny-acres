@@ -64,7 +64,6 @@ func now()->int:
 	return int(Time.get_unix_time_from_system())
 
 func _ready():
-	clip_contents=true
 	mouse_filter=MOUSE_FILTER_IGNORE
 	add_child(board)
 	board.add_child(ground)
@@ -147,6 +146,11 @@ func leave():
 func align_board():
 	board.scale=Vector2.ONE*zoom
 	board.position=size*0.5-focus*zoom
+
+## La cámara se detiene en el límite de lo comprable y se desliza por él.
+static func hold(p:Vector2)->Vector2:
+	var c:=(Vector2(p.x/32+p.y/16,p.y/16-p.x/32)/2).clamp(Map.INNER.position,Map.INNER.end)
+	return Vector2((c.x-c.y)*32,(c.x+c.y)*16)
 
 func center():
 	focus=actor.position
@@ -269,7 +273,7 @@ func send(op:Dictionary)->bool:
 	fx.play(op,before,r)
 	rewards.outcome(self,op,before,r)
 	if online: online.changed()
-	if op.op=="water": Notice.ask()
+	if op.op in ["water","clear"]: Notice.ask()
 	panel.hide()
 	placement.clear()
 	if not game.walkable(player):
@@ -386,8 +390,7 @@ func _unhandled_input(event):
 			if not cells.has(Game.key(c)): cells.append(Game.key(c))
 		elif dragged or pos.distance_to(press)>7:
 			dragged=true
-			focus-=(pos-prev)/zoom
-			focus=Map.to_screen(Map.from_screen(focus).clampi(0,Map.SIZE-1)) if not Rect2i(Vector2i.ZERO,Vector2i.ONE*Map.SIZE).has_point(Map.from_screen(focus)) else focus
+			focus=hold(focus-(pos-prev)/zoom)
 			align_board()
 
 func tap(c:Vector2i):

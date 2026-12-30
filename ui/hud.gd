@@ -3,6 +3,7 @@ extends "res://ui/kit.gd"
 var counters: Array[Label]=[]
 var progress:Panel
 var badge:Panel
+var pending:Label
 var face:=preload("res://portrait.gd").new()
 var last_level:=-1
 var last_xp:=-1
@@ -34,6 +35,8 @@ func setup(farm):
 	progress.add_theme_stylebox_override("panel",style("258aba",Ink,6,0))
 	place(progress,Rect2(87,48,114,16))
 	counters.append(label("",Rect2(83,43,122,26),16,"ffffff"))
+	pending=label("",Rect2(16,83,236,26),16,Paper)
+	pending.add_theme_stylebox_override("normal",style("183d30ec","f6b951",9,2))
 	for i in 3:
 		var x:=262+i*144
 		panel(Rect2(x,19,134,49),"224834","ffbf52",15,3)
@@ -87,7 +90,12 @@ func update_values(farm):
 		last_xp=s.xp
 		last_level=s.level
 		counters[0].text="Nivel %d"%s.level
-		counters[1].text="%d/%d XP"%[s.xp,m.xp_needed] if m.xp_needed else "Máximo"
+		counters[1].text="Máximo" if not m.xp_needed else "XP completa" if s.xp>=m.xp_needed else "%d/%d XP"%[s.xp,m.xp_needed]
+	# Con la XP completa, subir de nivel depende de la misión: se dice qué falta.
+	pending.visible=m.xp_needed>0 and s.xp>=m.xp_needed
+	if pending.visible:
+		var left:Array=m.goals.filter(func(g): return g.have<g.need)
+		pending.text="Cobra tu misión" if left.is_empty() else "Falta: %s %d/%d"%[farm.Names[left[0].id],left[0].have,left[0].need]
 	var values:=[str(s.coins),"%d/%d"%[s.energy,farm.game.energy_max()],"%d/%d"%[s.water,farm.Cat.WATER_MAX]]
 	for i in values.size():
 		var counter:=counters[i+2]

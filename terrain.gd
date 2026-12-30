@@ -1,13 +1,16 @@
 extends Node2D
 ## Terreno de la campaña dividido en sectores. Godot descarta los que no se ven y solo se
 ## repinta el que cambia. La hierba y el agua de cada sector van en una única malla.
+## Fuera del mapa siguen el bosque, la sierra y el río, solo como decoración.
 
 const Game := preload("res://core/game.gd")
 const Map := Game.Map
 const V := preload("res://catalogs/visual.gd")
 const GRASS := preload("res://assets/terrain/pradera.png")
 const WILD := preload("res://assets/wild.png")
-const SIDE := Map.SIZE / Map.SECTOR
+const CENTER := Vector2(0, Map.SIZE * 16)
+## Media pantalla más ancha y más alta con el mapa alejado al máximo, más medio sector y la copa de un árbol.
+const MARGIN := Vector2(1400, 760) + Vector2(256, 224)
 
 var view
 var edges := Node2D.new()
@@ -20,15 +23,27 @@ func setup(owner_view) -> void:
 	view = owner_view
 	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	# De atrás hacia delante, para que los árboles se tapen en el orden correcto.
-	for depth in range(SIDE * 2 - 1):
-		for x in range(maxi(0, depth - SIDE + 1), mini(SIDE, depth + 1)):
+	for depth in range(-20, 37):
+		for x in range(-10, 19):
 			var sector := Vector2i(x, depth - x)
+			if not reachable(sector):
+				continue
 			var chunk := Node2D.new()
 			chunk.draw.connect(paint_sector.bind(chunk, sector))
 			add_child(chunk)
 			chunks[Game.key(sector)] = chunk
 	edges.draw.connect(paint_edges)
 	add_child(edges)
+
+
+## Sectores que la cámara puede enseñar: el rombo comprable, donde se detiene, y una pantalla alrededor.
+static func reachable(sector: Vector2i) -> bool:
+	var away := ((Map.to_screen(sector * Map.SECTOR + Vector2i.ONE * 4) - CENTER).abs() - MARGIN).max(Vector2.ZERO)
+	return away.x / (Map.INNER.size.x * 32) + away.y / (Map.INNER.size.y * 16) <= 1
+
+
+static func relief(c: Vector2i, map_seed: int) -> String:
+	return "forest" if c.x >= Map.SIZE or c.y < -4 else Map.terrain(c, map_seed)
 
 
 ## Repinta solo los sectores donde se retiró algo y los límites si se compró terreno.
@@ -44,13 +59,8 @@ func refresh() -> void:
 
 
 func _draw() -> void:
-	var points := PackedVector2Array()
-	var uv := PackedVector2Array()
-	for c in [Vector2i.ZERO, Vector2i(Map.SIZE, 0), Vector2i.ONE * Map.SIZE, Vector2i(0, Map.SIZE)]:
-		var p := Map.to_screen(c) - Vector2(0, 16)
-		points.append(p)
-		uv.append(p / GRASS.get_size())
-	draw_polygon(points, PackedColorArray([Color.WHITE]), uv, GRASS)
+	# Empieza en un múltiplo de la textura para que el dibujo no se desplace.
+	draw_texture_rect(GRASS, Rect2(-3584, -1024, 7168, 4096), true)
 
 
 func paint_sector(chunk: Node2D, sector: Vector2i) -> void:
@@ -67,7 +77,7 @@ func paint_sector(chunk: Node2D, sector: Vector2i) -> void:
 			var r := absi(hash(Vector3i(c.x, c.y, map_seed)))
 			var kind: String = game.obstacle_at(c)
 			if not Map.INNER.has_point(c):
-				kind = {"forest": "tree", "river": "river", "hill": "rock"}[Map.terrain(c, map_seed)]
+				kind = {"forest": "tree", "river": "river", "hill": "rock"}[relief(c, map_seed)]
 			if kind == "river":
 				quad(points, colors, [p + Vector2(-32, 0), p + Vector2(0, -16), p + Vector2(32, 0), p + Vector2(0, 16)], Color("56bdec"))
 			elif kind == "weed":

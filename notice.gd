@@ -1,5 +1,5 @@
 extends RefCounted
-## Avisos de cosecha con el juego cerrado. Los programa el teléfono, sin servidor ni conexión.
+## Avisos de cosecha y de energía completa con el juego cerrado. Los programa el teléfono, sin servidor ni conexión.
 ## Android usa android/Harvest.java. En iPhone se dejan dos archivos que lee ios/plugins/harvest.
 
 const Cat := preload("res://core/catalog.gd")
@@ -10,7 +10,7 @@ const NAMES := {"radish": ["rábano", "rábanos"], "carrot": ["zanahoria", "zana
 	"corn": ["maíz", "maíces"], "tomato": ["tomate", "tomates"]}
 
 
-## Se pide al regar, cuando ya hay algo de lo que avisar. Android no repregunta si se rechazó.
+## Se pide al regar o despejar, cuando ya hay algo de lo que avisar. Android no repregunta si se rechazó.
 static func ask() -> void:
 	if OS.get_name() == "Android" and not OS.get_granted_permissions().has(PERMISSION):
 		OS.request_permission(PERMISSION)
@@ -18,7 +18,7 @@ static func ask() -> void:
 		_write("user://notices.ask", "1")
 
 
-## Lista de {at, text} para los cultivos que aún crecen.
+## Lista de {at, title, text} para los cultivos que aún crecen y la energía que falta.
 static func plan(state: Dictionary, now: int) -> Array:
 	var ripe := []
 	for k in state.get("plots", {}):
@@ -32,7 +32,13 @@ static func plan(state: Dictionary, now: int) -> Array:
 			groups.append({"first": r[0], "at": r[0], "crops": []})
 		groups.back().at = r[0]
 		groups.back().crops.append(r[1])
-	return groups.slice(0, LIMIT).map(func(g): return {"at": g.at, "text": text(g.crops)})
+	var list := groups.slice(0, LIMIT - 1).map(func(g): return {"at": g.at, "title": "¡Cosecha lista!", "text": text(g.crops)})
+	if state.has("energy"):
+		var missing: int = Cat.ENERGY_BASE + Cat.ENERGY_PER_LEVEL * int(state.level) - int(state.energy)
+		var full: int = int(state.energy_at) + missing * Cat.ENERGY_SECONDS
+		if missing > 0 and full > now:
+			list.append({"at": full, "title": "¡Energía completa!", "text": "Ya recuperaste toda tu energía. ¡Vuelve a la finca cuando quieras!"})
+	return list
 
 
 static func text(crops: Array) -> String:
@@ -66,7 +72,7 @@ static func schedule(state: Dictionary) -> void:
 		return
 	var id := 0
 	for n in plan(state, int(Time.get_unix_time_from_system())):
-		java[0].schedule(java[1], id, n.at, "¡Cosecha lista!", n.text)
+		java[0].schedule(java[1], id, n.at, n.title, n.text)
 		id += 1
 
 

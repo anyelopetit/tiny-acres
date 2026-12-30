@@ -33,7 +33,8 @@ func _ready():
 	shade.color=Color("10281963")
 	shade.mouse_filter=MOUSE_FILTER_IGNORE
 	add_child(shade)
-	shade.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	# Cubre también el margen reservado para la cámara del teléfono.
+	shade.set_anchors_and_offsets_preset(PRESET_FULL_RECT,PRESET_MODE_MINSIZE,-400)
 	add_child(stage)
 	stage.size=Vector2(960,540)
 	stage.pivot_offset=stage.size/2
@@ -64,7 +65,7 @@ func clear():
 		stage.remove_child(child)
 		child.queue_free()
 
-func style(bg:String,edge:String=Ink,r:=13,border:=3)->StyleBoxFlat:
+static func style(bg:String,edge:String=Ink,r:=13,border:=3)->StyleBoxFlat:
 	var s:=StyleBoxFlat.new()
 	s.anti_aliasing=false
 	s.bg_color=Color(bg)
@@ -110,6 +111,12 @@ func button(value:String,rect:Rect2,callable:Callable,bg:=Green,enabled:=true,px
 	var b:=Button.new()
 	b.text=value
 	b.disabled=not enabled
+	dress(b,bg,px)
+	b.pressed.connect(callable)
+	place(b,rect)
+	return b
+
+static func dress(b:Button,bg:String,px:int):
 	b.add_theme_font_override("font",FontTitle)
 	b.add_theme_font_size_override("font_size",px)
 	var light:=bg!=Paper and bg!="ffdb84"
@@ -131,10 +138,7 @@ func button(value:String,rect:Rect2,callable:Callable,bg:=Green,enabled:=true,px
 	if bg==Green:
 		b.add_theme_constant_override("outline_size",3)
 		b.add_theme_color_override("font_outline_color",Color("21551a"))
-	b.pressed.connect(callable)
-	place(b,rect)
 	Finish.bevel(b)
-	return b
 
 func wood(rect:Rect2):
 	panel(rect,"74391f",Ink,21,4)
