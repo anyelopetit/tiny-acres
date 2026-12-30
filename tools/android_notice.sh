@@ -12,12 +12,15 @@ export ANDROID_AVD_HOME="$HOME/.android/avd"
 mkdir -p "$ANDROID_AVD_HOME"
 echo no | "$bin/avdmanager" create avd -n finca -k "$image" --force >/dev/null
 PATH=$ANDROID_HOME/platform-tools:$PATH
-"$ANDROID_HOME/emulator/emulator" -avd finca -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -skin 1080x1920 >"$out/emulator.log" 2>&1 &
+"$ANDROID_HOME/emulator/emulator" -avd finca -no-window -no-audio -no-boot-anim -no-snapshot -gpu swangle_indirect -skin 1080x1920 >"$out/emulator.log" 2>&1 &
 trap 'timeout 20 adb logcat -d >"$out/logcat.txt" 2>/dev/null || true; timeout 20 adb emu kill >/dev/null 2>&1 || true' EXIT
 timeout 300 adb wait-for-device
 timeout 300 adb shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done'
 app=com.anyelopetit.tinyacres
+adb shell settings put secure immersive_mode_confirmations confirmed
 adb install "$apk"
+# Recién arrancado, Android todavía recrea las actividades.
+sleep 20
 shot() { adb exec-out screencap -p >"$out/$1.png"; }
 # Coordenadas del lienzo de 960 × 540 en una pantalla de 1920 × 1080.
 tap() { adb shell input tap $(($1 * 2)) $(($2 * 2)); sleep "${3:-3}"; }
@@ -42,8 +45,8 @@ echo "permiso: ${spot:-no apareció}"
 shot 6-permiso
 adb shell input keyevent KEYCODE_HOME
 sleep 3
-adb shell dumpsys alarm | grep -c "$app/.Harvest" || true
-for i in $(seq 1 60); do
+echo "alarmas: $(adb shell dumpsys alarm | grep -c "$app/.Harvest" || true)"
+for i in $(seq 1 40); do
   if adb shell dumpsys notification --noredact | grep "cosechar" >"$out/aviso.txt"; then
     cat "$out/aviso.txt"
     adb shell cmd statusbar expand-notifications; sleep 2; shot 7-aviso
