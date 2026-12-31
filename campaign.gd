@@ -35,6 +35,9 @@ var pending:={}
 var animation:=""
 var elapsed:=0.0
 var hit:=false
+const SWING:=0.7
+var span:=SWING     # duración de la faena en curso: un golpe, o la tala entera
+var felled:={}      # segundos ya talados de cada árbol a medias
 var last:=-1
 var info:=Label.new()
 var until:=0
@@ -125,7 +128,20 @@ func button(parent,text:String,action:Callable)->Button:
 	preload("res://ui/finish.gd").bevel(b)
 	return b
 
+func felling()->bool:
+	return animation!="" and span>SWING and route.is_empty()
+
+## Deja la tala a medias. Al volver a tocar el árbol sigue por donde iba.
+func rest():
+	if not felling() or hit: return
+	felled[Game.key(target)]=elapsed
+	animation=""
+	pending={}
+	message("Tala en pausa · Toca el árbol para seguir")
+	signs.queue_redraw()
+
 func leave():
+	rest()
 	if not route.is_empty() or animation!="":
 		return
 	set_process(false)
@@ -335,17 +351,22 @@ func _process(delta):
 	if animation=="":
 		actor.pose("idle",actor.direction,0 if host.state.reduced else Time.get_ticks_msec()/2000.0)
 		return
+	var blow:=floori(elapsed/SWING+0.5)
 	elapsed+=delta
-	var phase:=elapsed/0.7
+	var phase:=elapsed/SWING
 	var diff:=Map.to_screen(target)-actor.position
 	actor.pose(animation,roundi(diff.angle()/(PI/4)) if diff!=Vector2.ZERO else 2,phase)
-	if not hit and phase>=0.5:
+	if felling():
+		signs.queue_redraw()
+		if floori(phase+0.5)>blow: fx.strike(target)
+	if not hit and elapsed>=span-SWING/2:
 		hit=true
 		pending.from_x=player.x
 		pending.from_y=player.y
 		if send(pending) and host.state.vibration and OS.has_feature("mobile"):
 			Input.vibrate_handheld(25)
-	if phase>=1:
+	if elapsed>=span:
+		if span>SWING: felled.erase(Game.key(target))
 		animation=""
 		pending={}
 
@@ -361,7 +382,9 @@ func travel(c:Vector2i,op:Dictionary,pose:String):
 	target=c
 	identify(op)
 	animation=pose
-	elapsed=0
+	var tree:bool=op.get("op","")=="clear" and game.obstacle_at(c)=="tree"
+	span=Cat.TREES[Map.species(c,game.s.seed)].time if tree else SWING
+	elapsed=felled.get(Game.key(c),0.0) if tree else 0.0
 	hit=false
 
 func _unhandled_input(event):
@@ -385,6 +408,9 @@ func _unhandled_input(event):
 			cells=[Game.key(c)]
 		elif fingers.has(id):
 			fingers.erase(id)
+			if fingers.is_empty() and not dragged and felling():
+				rest()
+				if c==target: return
 			if not fingers.is_empty() or animation!="" or not route.is_empty(): return
 			if brush!="" and not dragged:
 				travel(Game.cell_of(cells.front()),{"op":brush,"cells":cells.duplicate(),"crop":selected,"buy":false},"water" if brush=="water_many" else "sow")
@@ -433,8 +459,13 @@ func tap(c:Vector2i):
 	var state:String=game.plot_state(c)
 	var op:={"x":c.x,"y":c.y,"crop":selected}
 	if kind!="":
+		var cost:int=game.clear_cost(c)
+		if game.s.energy<cost and not (kind=="log" and game.s.axe<3):
+			message("%s · Necesitas %d"%[problem("no_energy"),cost])
+			return
 		op.op="clear"
-		message("Despejar · %d de energía"%game.clear_cost(kind))
+		var tree:Dictionary=Cat.TREES[Map.species(c,game.s.seed)]
+		message("%s · %d de energía · %d s"%[tree.name,cost,tree.time] if kind=="tree" else "Despejar · %d de energía"%cost)
 		travel(c,op,"mine" if kind=="rock" else ("pick" if kind=="weed" else "chop"))
 	elif state=="growing":
 		tracking=Game.key(c)
@@ -507,6 +538,7 @@ func reveal(c:Vector2i):
 		align_board()
 
 func show_page(title:String):
+	rest()
 	if animation!="" or not route.is_empty() or frozen: return
 	fingers.clear()
 	page=title

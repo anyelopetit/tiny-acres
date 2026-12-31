@@ -82,6 +82,15 @@ func update():
 func add(at:Vector2,state:String,left:int,item:String):
 	entries.append({"at":at,"state":state,"left":left,"item":item})
 
+## Lo que falta para que caiga el árbol, sobre su copa.
+func fell():
+	var at:Vector2=farm.board.transform*(farm.Map.to_screen(farm.target)-Vector2(0,74))
+	var rect:=Rect2((at-Vector2(46,30)).round(),Vector2(92,32))
+	draw_style_box(pill,rect)
+	draw_string(Kit.FontTitle,rect.position+Vector2(0,16),"%d s"%ceili(farm.span-farm.elapsed),HORIZONTAL_ALIGNMENT_CENTER,92,16,Color(Kit.Paper))
+	draw_rect(Rect2(rect.position+Vector2(8,20),Vector2(76,6)),Color("392516"))
+	draw_rect(Rect2(rect.position+Vector2(8,20),Vector2(roundf(76*clampf(farm.elapsed/farm.span,0,1)),6)),Color("8fd14f"))
+
 func _draw():
 	boxes.clear()
 	if farm.busy() or not (farm.hud.visible or "friend" in farm): return
@@ -100,6 +109,7 @@ func _draw():
 		else:
 			draw_style_box(ready_skin if e.state=="ripe" else dry_skin,rect)
 			draw_texture_rect(drop if e.state=="dry" else Kit.item_texture(e.item),rect.grow(-4),false)
+	if farm.felling(): fell()
 	if mark.x<0: return
 	var spot:Vector2=farm.board.transform*farm.Map.to_screen(mark)
 	var ring:=PackedVector2Array()

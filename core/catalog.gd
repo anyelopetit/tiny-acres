@@ -37,10 +37,19 @@ const MATERIAL_COST := {"wood": 5, "stone": 5}
 
 const OBSTACLES := {
 	"weed": {"energy": 1, "gives": {"fiber": 2}, "blocks": false},
-	"tree": {"energy": 3, "gives": {"wood": 4}, "blocks": true},
+	"tree": {"energy": 0, "gives": {"wood": 4}, "blocks": true},
 	"rock": {"energy": 3, "gives": {"stone": 3}, "blocks": true},
 	"log": {"energy": 6, "gives": {"wood": 10}, "blocks": true},
 }
+
+## Cada árbol cuesta lo suyo. El orden es el de las columnas de vegetation y lo decide Map.species.
+## `time` son los segundos de tala con el jugador delante; la energía se paga al caer el árbol.
+const TREES := [
+	{"name": "Roble", "energy": 7, "time": 30},
+	{"name": "Pino", "energy": 5, "time": 20},
+	{"name": "Abedul", "energy": 4, "time": 15},
+	{"name": "Cerezo", "energy": 6, "time": 25},
+]
 
 ## Clave: herramienta + nivel. Se fabrican en el banco de trabajo (casa C1).
 const TOOLS := {

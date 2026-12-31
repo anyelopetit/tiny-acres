@@ -132,6 +132,17 @@ func sprout(key: String) -> void:
 		pieces["plot " + key].queue_redraw()
 
 
+## El árbol tiembla con cada golpe.
+func shake(c: Vector2i) -> void:
+	if not pieces.has(c):
+		return
+	var x: float = pieces[c].get_meta("look")[0].x
+	var sway := create_tween()
+	for dx in [2, -2, 1, 0]:
+		sway.tween_property(pieces[c], "position:x", x + dx, 0.05)
+	sway.bind_node(pieces[c])
+
+
 func _paint(piece: Node2D) -> void:
 	var look: Array = piece.get_meta("look")
 	piece.draw_set_transform(BEHIND)

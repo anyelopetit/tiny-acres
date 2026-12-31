@@ -181,11 +181,12 @@ func obstacle_at(c: Vector2i) -> String:
 	return kind
 
 
-## Lo que cuesta retirar un obstáculo con las herramientas actuales.
-func clear_cost(kind: String) -> int:
-	if (kind == "tree" and s.axe >= 2) or (kind == "rock" and s.pick >= 2):
-		return 2
-	return Cat.OBSTACLES[kind].energy
+## Lo que cuesta retirar el obstáculo de una casilla. El hacha II y el pico II ahorran 1 de energía.
+func clear_cost(c: Vector2i) -> int:
+	var kind := obstacle_at(c)
+	if kind == "tree":
+		return Cat.TREES[Map.species(c, s.seed)].energy - int(s.axe >= 2)
+	return Cat.OBSTACLES[kind].energy - int(kind == "rock" and s.pick >= 2)
 
 
 func house_rect() -> Rect2i:
@@ -461,7 +462,7 @@ func _clear(c: Vector2i) -> String:
 		return "nothing_to_do"
 	if kind == "log" and s.axe < 3:
 		return "tool"
-	var cost := clear_cost(kind)
+	var cost := clear_cost(c)
 	if s.energy < cost:
 		return "no_energy"
 	s.energy -= cost

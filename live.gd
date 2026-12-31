@@ -188,7 +188,7 @@ func _move(peer: Dictionary, delta: float) -> void:
 		body.pose("walk", roundi(way.angle() / (PI / 4)), peer.stride * 1.6)
 		return
 	var t: int = Time.get_ticks_msec() - peer.since
-	if peer.action in ["idle", "walk"] or t > 700:
+	if peer.action in ["idle", "walk"] or (t > 700 and peer.action != "chop"):
 		body.pose("idle", peer.facing, 0.0 if view.host.state.reduced else Time.get_ticks_msec() / 2000.0)
 	else:
 		body.pose(peer.action, peer.facing, t / 700.0)

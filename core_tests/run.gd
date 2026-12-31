@@ -192,10 +192,22 @@ func test_farming() -> void:
 func test_energy() -> void:
 	var g = fresh()
 	var trees: Array = g._obstacles.keys().filter(func(c): return g.owns(c) and g.obstacle_at(c) == "tree")
-	for i in 10:
-		eq(err(g, {"op": "clear", "x": trees[i].x, "y": trees[i].y}), "", "talar")
-	eq([g.s.energy, g.item("wood")], [0, 40], "energía cero tras 10 árboles")
-	eq(err(g, {"op": "clear", "x": trees[10].x, "y": trees[10].y}), "no_energy", "sin energía")
+	var seen := {}
+	for c in trees:
+		var cost: int = g.clear_cost(c)
+		seen[cost] = true
+		eq(cost, Cat.TREES[Map.species(c, g.s.seed)].energy, "energía según el árbol")
+		g.s.axe = 2
+		eq(g.clear_cost(c), cost - 1, "el hacha II ahorra 1")
+		g.s.axe = 1
+		g.s.energy = cost - 1
+		eq(err(g, {"op": "clear", "x": c.x, "y": c.y}), "no_energy", "sin energía")
+		g.s.energy = cost
+		eq(err(g, {"op": "clear", "x": c.x, "y": c.y}), "", "talar")
+		eq(g.s.energy, 0, "gasta justo lo que cuesta")
+	eq(g.item("wood"), 4 * trees.size(), "madera de cada árbol")
+	eq(seen.size() > 1, true, "no todos los árboles cuestan lo mismo")
+	eq(Cat.TREES.all(func(t): return t.time >= 15 and t.time <= 30 and t.energy > 3), true, "de 15 a 30 segundos y más energía que antes")
 	eq(err(g, {"op": "water", "x": 30, "y": 33}), "", "cultivar no gasta energía")
 	g.tick(T0 + 540)
 	eq(g.s.energy, 3, "9 minutos dan 3 de energía")

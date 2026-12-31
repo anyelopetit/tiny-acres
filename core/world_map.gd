@@ -58,6 +58,11 @@ static func generate(map_seed: int) -> Dictionary:
 	return out
 
 
+## Especie del árbol de una casilla: índice de Cat.TREES y columna de su dibujo.
+static func species(c: Vector2i, map_seed: int) -> int:
+	return absi(hash(Vector3i(c.x, c.y, map_seed))) % 4
+
+
 static func _start_area(map_seed: int, out: Dictionary) -> void:
 	var spots: Array[Vector2i] = []
 	# El borde queda libre para que siempre se pueda pasar a los sectores vecinos.

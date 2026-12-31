@@ -103,7 +103,7 @@ func paint_sector(chunk: Node2D, sector: Vector2i) -> void:
 
 static func tile(kind: String, c: Vector2i, map_seed: int) -> int:
 	var r := absi(hash(Vector3i(c.x, c.y, map_seed)))
-	return {"tree": r % 4, "rock": 4, "log": 5}[kind] + 8 * (r % 3)
+	return {"tree": Map.species(c, map_seed), "rock": 4, "log": 5}[kind] + 8 * (r % 3)
 
 
 static func quad(points: PackedVector2Array, colors: PackedColorArray, corners: Array, color: Color) -> void:

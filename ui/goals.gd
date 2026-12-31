@@ -61,6 +61,7 @@ static func caption(farm,m:Dictionary)->String:
 
 ## Lleva al lugar donde se cumple un objetivo o se prueba una novedad.
 static func go(farm,id:String,need:=1):
+	farm.rest()
 	if farm.animation!="" or not farm.route.is_empty() or farm.frozen: return
 	farm.journal.hide()
 	farm.mode({})
@@ -131,7 +132,7 @@ static func nearest(farm,test:Callable)->Vector2i:
 static func clear(farm,kind:String):
 	var c:=nearest(farm,func(at): return farm.game.obstacle_at(at)==kind)
 	if c.x<0: farm.message("No queda ninguno cerca · Compra otro terreno")
-	else: farm.point_at(c,"Toca aquí para despejar · %d de energía"%farm.game.clear_cost(kind))
+	else: farm.point_at(c,"Toca aquí para despejar · %d de energía"%farm.game.clear_cost(c))
 
 static func land(farm):
 	var best:=Vector2i(-1,-1)

@@ -63,6 +63,13 @@ func play(op:Dictionary,before:Dictionary,result:Dictionary):
 	set_process(true)
 	queue_redraw()
 
+## Astillas en cada golpe de hacha.
+func strike(cell:Vector2i):
+	if farm.host.state.reduced: return
+	add_plot("chop",cell,0)
+	farm.props.shake(cell)
+	set_process(true)
+
 func add_plot(kind:String,cell:Vector2i,delay:float,crop:Texture2D=null):
 	if plots.size()>=MAX_PLOTS: plots.pop_front()
 	plots.append({"kind":kind,"point":Map.to_screen(cell),"age":-delay,"crop":crop})

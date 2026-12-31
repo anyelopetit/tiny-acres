@@ -67,9 +67,10 @@ func rules():
 	assert(3*Cat.SELL.wheat==66 and Cat.SELL.flour==80)
 	for map_seed in range(200):
 		var g=Game.create(map_seed,0)
-		assert(g.clear_cost("rock")==3 and g.clear_cost("log")==6)
+		var rock:Vector2i=g._owned_cells().filter(func(c): return g.obstacle_at(c)=="rock")[0]
+		assert(g.clear_cost(rock)==3)
 		g.s.pick=2
-		assert(g.clear_cost("rock")==2)
+		assert(g.clear_cost(rock)==2)
 		var solid:Dictionary=g._solid_cells()
 		var reach:=Map.flood(Map.EXIT,func(c:Vector2i)->bool: return g.owns(c) and not solid.has(c))
 		var logs:=0
@@ -77,7 +78,7 @@ func rules():
 			if g.obstacle_at(c)=="log" and Map.DIRS.any(func(d): return reach.has(c+d)):
 				logs+=1
 				var op:={"op":"clear","x":c.x,"y":c.y}
-				assert(g.apply(op,0).error=="tool")
+				assert(g.clear_cost(c)==6 and g.apply(op,0).error=="tool")
 				g.s.axe=3
 				g.s.energy=6
 				assert(g.apply(op,0).ok and g.s.energy==0)

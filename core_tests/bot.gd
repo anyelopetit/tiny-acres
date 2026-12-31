@@ -97,7 +97,7 @@ func _front(c: Vector2i) -> bool:
 
 
 func clear(c: Vector2i) -> void:
-	var cost: int = g.clear_cost(g.obstacle_at(c))
+	var cost: int = g.clear_cost(c)
 	while g.s.energy < cost:
 		wait(Cat.ENERGY_SECONDS)
 	at("clear", c)
@@ -168,7 +168,7 @@ func build(kind: String) -> String:
 					or g.plot_state(c) != "" or (k == "log" and g.s.axe < 3):
 				cost = 9999
 				break
-			cost += 0 if k == "" else g.clear_cost(k)
+			cost += 0 if k == "" else g.clear_cost(c)
 		if cost < best_cost and g._route_error(g.house_rect(), {"kind": kind, "x": o.x, "y": o.y, "rot": 0}, "") == "":
 			best = o
 			best_cost = cost
