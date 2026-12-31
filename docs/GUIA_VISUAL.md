@@ -9,14 +9,14 @@ La lámina de identidad fija la escala del granjero y el rombo. Las demás medid
 1. Dibujar a tamaño final con el zoom del mundo en 1×. Un píxel del dibujo ocupa una unidad del mundo. El zoom afecta al conjunto. A 0,66× algunos píxeles se pierden por muestreo y a 2× cada píxel ocupa dos unidades por eje. No prometer equivalencia con un píxel físico del teléfono.
 2. Usar el rombo 64 × 32 con centro (32,16). Para desplazamientos de casilla u,v desde el origen, X = 32(u − v) e Y = 16(u + v). El eje oblicuo sube o baja un píxel por cada dos horizontales. Mantener verticales rectas y paralelas. Sin perspectiva ni punto de fuga.
 3. Separar lienzo, silueta visible, ancla de suelo y huella lógica. La caja que encierra una huella de a × b mide 32(a+b) por 16(a+b) en el suelo. El dibujo puede sobresalir verticalmente. Nunca deducir la colisión del rectángulo transparente.
-4. Usar como regla humana H = 48 px de altura nominal. Un sombrero puede sobresalir del cuerpo. Para una pieza nueva, dibujar primero la puerta, el mango o el asiento al lado del granjero. Puerta de paso propuesta de 24–32 × 44–52 px, cerca de 16–22 px de alto y banco con asiento a 13–16 px del suelo. Estos objetivos quedan para el siguiente redibujo de detalle. Las casas actuales son miniaturas y sus puertas son simbólicas.
+4. Usar como regla humana H = 62 px de altura nominal (personajes V2). Un sombrero puede sobresalir del cuerpo. Para una pieza nueva, dibujar primero la puerta, el mango o el asiento al lado del granjero. Puerta de paso propuesta de 24–32 × 44–52 px, cerca de 16–22 px de alto y banco con asiento a 13–16 px del suelo. Estos objetivos quedan para el siguiente redibujo de detalle. Las casas actuales son miniaturas y sus puertas son simbólicas.
 5. Comprobar a 1× y en el encuadre inicial 0,66×. En móvil ampliar el área de selección o acercar la cámara cuando dos objetos estén próximos. Evitar agrandar el dibujo aislado para facilitar el toque.
 
 ## 2. Contrato por familia
 
 | Pieza | Lienzo por cuadro | Ancla local | Huella y tamaño |
 |---|---|---|---|
-| Granjero | 64 × 64 | 32,54 | 1 casilla. Cuerpo objetivo 32 × 48. Los accesorios comparten el pivote |
+| Granjero | 96 × 96 | 48,86 | 1 casilla. Cuerpo de 60 a 64 px de alto y 42 a 48 de ancho con sombrero. Los accesorios comparten el pivote |
 | Cultivo | 32 × 32 | 16,28 | 1 casilla. Cinco especies y seis estados |
 | Árbol | 96 × 96 | 48,88 | 1 casilla de tronco. Tres tallas dibujadas. Copas de 38 a 70 px antes del borde |
 | Roca, tronco, tocón, arbusto | 96 × 96 | 48,88 | 1 casilla. La silueta depende de la variante |
@@ -52,7 +52,7 @@ La casa se dibuja 50 px sobre el origen del jugador. La posición de los pies de
 Conservar los originales. Editar los generadores y regenerar solo la familia afectada. Desde la raíz, con Godot 4.5.1 en G, y Python 3 con Pillow disponible, ejecutar los pasos necesarios.
 
 ~~~sh
-python3 tools/granjero.py
+python3 tools/capas_v2.py
 "$G" --headless --import
 "$G" --headless --script tools/buildings.gd --quit-after 3
 "$G" --headless --import
@@ -71,21 +71,21 @@ La prueba visual inspecciona 88 celdas, márgenes, dimensiones y anclas de edifi
 
 Revisar [inicio](qa-assets/dia1.png), [nivel 10](qa-assets/nivel10.png) y [escala](qa-assets/escala.png). Esta última es determinista. Usarla para detectar cambios de proporción, sin aprobar automáticamente una referencia nueva. Para el mapa, fijar semilla, cámara, reloj y versión del motor antes de comparar píxeles. La vista del tutorial usa una semilla nueva. Verificar manualmente el reconocimiento de las ocho vistas, lectura al soltar el zoom, ausencia de parpadeo, profundidad y contraste de estados.
 
-### Granjero
+### Granjero (V2)
 
-Diseño aprobado: propuesta B, en [conceptos/granjero](arte/conceptos/granjero/README.md). Los maestros ilustrados están en [maestros/granjero](arte/maestros/granjero): el cuerpo calvo en cinco vistas y una lámina por peinado o sombrero, dibujada encima de ese cuerpo. tools/granjero.py los reduce a la rejilla de 64 × 64, compone las 432 celdas, refleja tres vistas y recalcula la luz después de reflejar.
+Diseño aprobado el 30 de diciembre de 2026: [lámina maestra](arte/personajes-v2/lamina-maestra.png). Los maestros están en [maestros/v2](arte/maestros/v2): el maniquí calvo en cinco vistas, el mismo sin brazos y una lámina por peinado o sombrero, pintada en verde encima del maniquí. tools/capas_v2.py los reduce a la rejilla de 96 × 96 y escribe assets/characters/v2. Tres vistas se reflejan.
 
-- Con sombrero mide 48 px de alto y 32 de ancho. La coronilla del cráneo está en y = 11 y los pies acaban en la fila 53.
-- head.png tiene 21 columnas: seis peinados, una vacía, paja, gorra, los seis peinados bajo la paja y los seis bajo la gorra. Los doce valores de aspecto no cambian, así que las partidas guardadas siguen valiendo.
-- Cada tinte tiene contorno, sombra, base y brillo en assets/characters/dyes.gdshader. La cara se dibuja en avatar.gd.
+- Cada acción es una hoja con 16 filas: las ocho primeras son el cuerpo y las ocho últimas, lo que pasa por delante de la cabeza (brazo y herramienta).
+- head.png tiene 35 columnas: ocho peinados, paja, gorra, flor y los ocho peinados bajo cada sombrero. face.png lleva mejillas, cuatro juegos de ojos y tres bocas.
+- Los doce valores del aspecto conservan su orden y su significado; solo hay más cortes (8) y sombreros (3 y sin sombrero). Las partidas guardadas siguen valiendo. Una versión anterior del juego no reconoce los cortes 7 y 8 ni el sombrero con flor.
+- Un píxel teñible guarda su material en el rojo y su tono en el verde, con el azul a 255. dyes.gdshader lo cambia por los cuatro tonos de RAMPS, en avatar.gd. El pañuelo y el cinturón son zonas de la camisa y del pantalón.
 - El balanceo de la cabeza está en BOB, dentro de avatar.gd, y tiene que coincidir con el generador. Lo comprueba tests/faces.gd.
-- Para añadir un peinado: dibujar su lámina sobre base.png con el cabello en verde croma, añadirlo al final de STYLES y ampliar las columnas en avatar.gd, catalogs/art.gd y tests/faces.gd.
+- Para añadir un peinado: pintar su lámina sobre base.png, añadirlo al final de HAIR y ampliar las columnas en avatar.gd, portrait.gd, catalogs/art.gd y tests/faces.gd.
+- La versión anterior de 64 × 64 se conserva sin uso: assets/characters/*.png, tools/granjero.py y sus maestros.
 
 ### Retrato
 
-El busto usa los mismos doce valores que el granjero. Se dibuja en 64 × 64 y se amplía por enteros a 128 o 256. Los maestros están en [maestros/retrato](arte/maestros/retrato) y tools/granjero.py genera bust.png, con las mismas columnas que head.png, y faces.png, con una columna por expresión. Las expresiones se editan como texto en MOODS. En portrait.gd, feel() cambia la expresión. Ver [retratos](qa-assets/retratos.png).
-
-Revisar [ficha](arte/granjero/ficha.png), [movimiento](arte/granjero/movimiento.gif) y [rostros](qa-assets/rostros.png) después de cada cambio.
+El busto de 96 × 96 sale de la vista de frente de las mismas láminas, al doble de detalle, así que siempre coincide con el cuerpo. bust.png usa las columnas de head.png más el torso, y faces.png tiene una columna por expresión, editable como texto en MOODS. En portrait.gd, feel() cambia la expresión y crop recorta la cara para los huecos pequeños sin encoger los píxeles. Ver [retratos](qa-assets/retratos.png) y [rostros](qa-assets/rostros.png) después de cada cambio.
 
 ## 5. Herramientas evaluadas
 

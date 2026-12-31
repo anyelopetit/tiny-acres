@@ -1,8 +1,8 @@
 extends RefCounted
 
 const TILE := Vector2i(64,32)
-const FRAME := Vector2i(64,64)
-const FEET := Vector2i(32,54)
+const FRAME := Vector2i(96,96)
+const FEET := Vector2i(48,86)
 const PLANT := Vector2i(16,28)
 const BASE := Vector2i(112,200)
 const TREE := Vector2i(48,88)

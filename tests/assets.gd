@@ -20,7 +20,7 @@ func run():
 	var count := 0
 	for key in demo.actor.FRAMES:
 		var n: int = demo.actor.FRAMES[key]
-		assert(demo.actor.textures[key].get_size()==Vector2(64*n,512))
+		assert(demo.actor.textures[key].get_size()==Vector2(96*n,1536))
 		count += n*8
 	assert(count==432)
 	for d in range(8):

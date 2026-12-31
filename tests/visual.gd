@@ -60,12 +60,12 @@ func run():
 	for i in range(5):
 		assert(V.stage(160,60,100+15*i)==i+1)
 	for key in Avatar.FRAMES:
-		var image:Image=load("res://assets/characters/"+key+".png").get_image()
+		var image:Image=load("res://assets/characters/v2/"+key+".png").get_image()
 		for dir in range(8):
 			for frame in range(Avatar.FRAMES[key]):
-				var body:=image.get_region(Rect2i(Vector2i(frame,dir)*64,V.FRAME))
-				var feet:=body.get_region(Rect2i(20,48,24,9)).get_used_rect()
-				assert(feet.end.y==V.FEET.y-48,str([key,frame,dir,feet]))
+				var body:=image.get_region(Rect2i(Vector2i(frame,dir)*96,V.FRAME))
+				var feet:=body.get_region(Rect2i(34,76,28,20)).get_used_rect()
+				assert(feet.end.y==V.FEET.y-76,str([key,frame,dir,feet]))
 	if DisplayServer.get_name()!="headless":
 		root.add_child(board)
 		board.draw.connect(paint)
@@ -93,7 +93,7 @@ func paint():
 		board.draw_texture_rect_region(World.HOUSES,Rect2(Vector2(x,232)-Vector2(V.BASE),Vector2(224,224)),V.region(i,224,5))
 		title(x-12,255,"C%d"%i)
 		x+=V.WIDTHS[i]/2+9
-	title(28,297,"8 DIRECCIONES   /   PIES EN (32,54)")
+	title(28,297,"8 DIRECCIONES   /   PIES EN (48,86)")
 	title(560,297,"ENTORNO   /   64 × 32")
 	board.draw_rect(Rect2(24,308,912,81),Color("b3d659"))
 	for i in range(6):

@@ -7,34 +7,50 @@ var action := "idle"
 var phase := 0.0
 var textures := {}
 
-const COLORS = [
-	["ffe4c4","ffd199","e39e67","b87342","8e4d2b","592d1b"],
-	["6e3829","f3c65f","292139","d85328","a8683a","8c54a8","df98b4","eee0cc"],
-	["d84932","477d47","da8330","8653a1","3a7187","fde49e"],
-	["3a90d2","54556c","557248","b26c42","8f3d45"],
-	["6e3829","51384e","d99439","38485c"],
-	["522c22","356149","365d90","8c472b"]
+# Cuatro tonos por color, de sombra a brillo. Mismo orden que los seis primeros rasgos del aspecto.
+const RAMPS := [
+	["d6805c f2aa7c ffcda0 ffdeba","c8764c e49a66 f8bd88 ffd2a4","b0602f d0814a e6a066 f4ba84","8f4824 b06436 ca8048 de9c64","6e3218 8c4a28 a8633a c07e52","45200f 60311b 7c4529 96603e"],
+	["602418 803220 a0482a c46e46","c4781e eca428 fcc846 ffe48c","1c1626 2b2338 40364f 645a78","9a3010 c44a1c ea6426 ff9450","74421f 96592b b8763c d89c5e","54286a 723c8a 9458aa b880cc","b05074 d0708f ec94ae ffbccb","a8988c cabcaa e8dcc8 fff8ea"],
+	["8c1818 ba201e e22c26 f65640","235428 35703a 4c9048 74b464","a4480e cc661a ee8a2e ffb258","54286a 723c8a 9458aa b880cc","174a5c 24677c 38889e 64b0c0","c8a888 e6d0b0 fff0d4 fffaf0"],
+	["143c7a 1c56a6 2670cc 5c9ce8","2a2e3a 3d4352 565e70 7e889a","0c4a28 14682f 24883c 54b058","7a4020 9c582c c0763e dc9c64","621c2a 822a38 a43e4a c66470"],
+	["682c18 924222 b4582e da8858","302030 443044 5e465c 846a80","a4621a cc8426 eca63a ffcc6c","232c3a 34414f 4c5c6c 74889a"],
+	["7a3a20","2f7a48","2f64ac","b0642c"]
 ]
-# Lo que baja la cabeza en cada cuadro. Coincide con tools/granjero.py y lo comprueba tests/faces.gd.
+const BLUSH := ["f8a084","f29474","e2825e","d8643c","b8502e","9a4028"]
+# Pañuelo y cinturón: sin ellos, la zona sigue el color de la camisa y del pantalón.
+const SCARF := ["c8781a eca428 fcc846 ffe48c","174a5c 24677c 38889e 64b0c0","0c4a28 14682f 24883c 54b058"]
+const BELT := ["4a2010 6a3018 8a4624 b0683c","a86414 d08c20 f0b438 ffdc78"]
+# Lo que baja la cabeza en cada cuadro. Coincide con tools/capas_v2.py y lo comprueba tests/faces.gd.
 const BOB := {"idle":[0,0,1,1],"walk":[1,0,0,0,1,0,0,0],"chop":[0,0,0,1,2,1],"mine":[0,0,0,1,2,1],"dig":[0,0,0,1,2,1],
-	"sow":[0,1,1,1,0],"pick":[0,2,2,1,0],"water":[0,0,0,1,1,1,0,0],"wave":[0,0,0,0,0,0]}
-# Columnas: 6 peinados, vacía, paja, gorra, 6 peinados bajo la paja y 6 bajo la gorra.
-const HEAD = preload("res://assets/characters/head.png")
+	"sow":[0,1,1,1,0],"pick":[0,2,3,2,0],"water":[0,0,0,1,1,1,0,0],"wave":[0,0,0,0,0,0]}
+# Columnas: 8 peinados, paja, gorra, flor y los 8 peinados bajo cada uno de los tres sombreros.
+const HEAD = preload("res://assets/characters/v2/head.png")
+const FACE = preload("res://assets/characters/v2/face.png")
 var look := [0,0,0,0,0,0,0,1,0,0,0,0]
 
 func dress(values: Array):
 	look = values.duplicate()
+	var tones: Array = []
+	for i in RAMPS.size():
+		tones.append(RAMPS[i][look[i]])
+	tones.append(BLUSH[look[0]])
+	tones.append(SCARF[look[10]-1] if look[10]>0 else tones[2])
+	tones.append(BELT[look[11]-1] if look[11]>0 else tones[3])
+	var ramps := PackedColorArray()
+	for ramp in tones:
+		var steps: PackedStringArray = ramp.split(" ")
+		for i in 4:
+			ramps.append(Color(steps[mini(i,steps.size()-1)]))
 	var mat := ShaderMaterial.new()
-	mat.shader = preload("res://assets/characters/dyes.gdshader")
-	for i in range(COLORS.size()):
-		mat.set_shader_parameter("dye%d" % i, Color(COLORS[i][look[i]]))
+	mat.shader = preload("res://assets/characters/v2/dyes.gdshader")
+	mat.set_shader_parameter("ramps",ramps)
 	material = mat
 	queue_redraw()
 
 func _ready():
 	dress(look)
 	for key in FRAMES:
-		textures[key] = load("res://assets/characters/%s.png" % key)
+		textures[key] = load("res://assets/characters/v2/%s.png" % key)
 
 func pose(key: String, facing: int, progress: float):
 	action = key if FRAMES.has(key) else "idle"
@@ -42,53 +58,26 @@ func pose(key: String, facing: int, progress: float):
 	phase = fposmod(progress, 1.0)
 	queue_redraw()
 
+func layer(sheet: Texture2D, column: int, row: int, down := 0):
+	draw_texture_rect_region(sheet, Rect2(Vector2(0,down)-Vector2(V.FEET),V.FRAME), Rect2(Vector2(column,row)*Vector2(V.FRAME),V.FRAME))
+
+# Las capas de la cabeza, de atrás adelante: el peinado cambia de dibujo bajo cada sombrero.
+func head() -> Array:
+	return [look[6]] if look[7]==0 else [3+8*look[7]+look[6],7+look[7]]
+
 func _draw():
-	draw_set_transform(Vector2(3,0),0,Vector2(1,0.36))
-	draw_circle(Vector2.ZERO,12,Color("20453966"))
+	draw_set_transform(Vector2(4,0),0,Vector2(1,0.36))
+	draw_circle(Vector2.ZERO,16,Color("20453966"))
 	draw_set_transform(Vector2.ZERO)
 	var column := floori(phase * FRAMES[action])
-	draw_texture_rect_region(textures[action], Rect2(-Vector2(V.FEET),Vector2(V.FRAME)), Rect2(column*64,direction*64,64,64))
-
 	var bob: int = BOB[action][column]
-	var hair: int = look[6] if look[7]==0 else 3+6*look[7]+look[6]
-	for piece in [hair,6+look[7]]:
-		draw_texture_rect_region(HEAD, Rect2(-Vector2(V.FEET)+Vector2(0,bob),Vector2(V.FRAME)), Rect2(piece*64,direction*64,64,64))
+	layer(textures[action],column,direction)
 	if direction < 5:
-		draw_face(2-direction,bob,column)
-	if look[10]>0:
-		draw_rect(Rect2(-5,-19+bob,10,min(look[10],2)),Color("d84932"))
-	if look[11]>0:
-		draw_rect(Rect2(-5,-15+bob,10,min(look[11],2)),Color("3a90d2"))
-
-
-# Medidas mirando a la derecha; hacia la izquierda se refleja cada rectángulo.
-func draw_face(turn:int,bob:int,column:int):
-	var side:=absi(turn)
-	var part:=func(x:int,y:int,w:int,h:int,color:Color):
-		draw_rect(Rect2(x if turn>=0 else -x-w,y+bob,w,h),color)
-	var happy:bool=action=="wave" and column in [1,2,3,4]
-	var ink:=Color("6b3428" if look[0]<4 else "2c120c")
-	var blush:=Color(["ffac95","f69a80","ec826e","df7566","d46a5d","bf6256"][look[0]])
-	for x:int in [[3,-5],[6,-2],[6]][side]:
-		if happy or look[9]==1:
-			part.call(x,-28,2,1,ink)
-			part.call(x-1,-27,1,2,ink)
-			part.call(x+2,-27,1,2,ink)
-		else:
-			part.call(x,-28,2,2,Color("24120f"))
-			part.call(x,-26,2,2,Color("292139"))
-			draw_rect(Rect2(x if turn>=0 else -x-2,-28+bob,1,1),Color("fff2d5"))
-			if look[9]==2:
-				part.call(x-1,-29,4,1,ink)
-	for x:int in [[-8,5],[-5,8],[2]][side]:
-		part.call(x,-24,3,2,blush)
-	var mouth:int=[0,3,7][side]
-	if happy or look[8]==2:
-		part.call(mouth-3,-23,6,1,ink)
-		part.call(mouth-2,-22,4,1,Color("f29078"))
-		part.call(mouth-2,-21,4,1,ink)
-	else:
-		var r:=1 if look[8]==1 or side==2 else 2
-		part.call(mouth-r,-22,r*2,1,ink)
-		part.call(mouth-r-1,-23,1,1,ink)
-		part.call(mouth+r,-23,1,1,ink)
+		var happy: bool = action=="wave" and column in [1,2,3,4]
+		layer(FACE,0,direction,bob)
+		layer(FACE,2 if happy else [1,2,3][look[9]],direction,bob)
+		layer(FACE,7 if happy else [5,6,7][look[8]],direction,bob)
+	for piece in head():
+		layer(HEAD,piece,direction,bob)
+	# El brazo que pasa por delante de la cara y del ala, con su herramienta.
+	layer(textures[action],column,direction+8)

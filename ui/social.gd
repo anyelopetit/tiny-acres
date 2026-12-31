@@ -144,8 +144,7 @@ func portrait(f:Dictionary,x:int,y:int):
 		var face:=preload("res://portrait.gd").new()
 		face.look=f.look.duplicate()
 		face.mood="risa" if f.online else "felicidad"
-		face.position=Vector2(x+44,y-31)
-		face.scale=Vector2.ONE*2
+		face.position=Vector2(x+60,y+4)
 		var clip:=Control.new()
 		clip.clip_contents=true
 		place(clip,Rect2(x+4,y+4,208,83))
@@ -209,12 +208,14 @@ func standings():
 		elif mine: display+=" · Tú"
 		var look=farm.actor.look if mine else f.get("look")
 		if net.look_ok(look):
-			var face:=preload("res://portrait.gd").new()
+			# En una fila de 48 cabe la cabeza del propio granjero a su tamaño.
+			var face:=preload("res://avatar.gd").new()
 			face.look=look.duplicate()
-			face.mood="felicidad"
-			face.position=Vector2(405,y)
-			face.scale=Vector2.ONE*0.72
-			stage.add_child(face)
+			face.position=Vector2(24,65)
+			var clip:=Control.new()
+			clip.clip_contents=true
+			place(clip,Rect2(405,y+2,48,44))
+			clip.add_child(face)
 		label(display,Rect2(453,y,260,48),21)
 		label("Nv. %d"%f.level,Rect2(721,y,130,48),22,"245737")
 	if rows.size()==2:

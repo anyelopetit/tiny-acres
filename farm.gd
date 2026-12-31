@@ -110,7 +110,8 @@ func _ready():
 	portrait.custom_minimum_size=Vector2(66,66)
 	portrait.clip_contents=true
 	face.look=actor.look.duplicate()
-	face.position=Vector2(1,1)
+	face.crop=face.CLOSE
+	face.position=Vector2(1,-4)
 	portrait.add_child(face)
 	profile = btn(top,"Nivel 0",-1,dialog.bind("Misiones"))
 	profile.custom_minimum_size.x=208

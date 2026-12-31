@@ -157,7 +157,7 @@ func _place(p: Dictionary) -> void:
 		var tag := Label.new()
 		tag.text = p.n.left(16)
 		tag.size = Vector2(140, 20)
-		tag.position = Vector2(-70, -66)
+		tag.position = Vector2(-70, -86)
 		tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		tag.add_theme_font_size_override("font_size", 14)
 		tag.add_theme_constant_override("outline_size", 5)

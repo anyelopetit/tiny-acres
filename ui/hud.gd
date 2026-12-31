@@ -29,7 +29,8 @@ func setup(farm):
 	face.look=farm.actor.look.duplicate()
 	face.mood="felicidad"
 	stage.add_child(face)
-	face.position=Vector2(20,10)
+	face.crop=face.CLOSE
+	face.position=Vector2(17,8)
 	counters.append(label("",Rect2(79,17,132,28),20,Paper))
 	panel(Rect2(85,46,118,20),"392516","f8be54",8,2)
 	progress=Panel.new()

@@ -8,7 +8,7 @@ const Plants = preload("res://assets/plants.png")
 const Fence = preload("res://assets/decorations/fence.png")
 const Hen = preload("res://assets/animals/gallina.png")
 const Icons = preload("res://assets/ui/items.png")
-const names := ["Piel","Cabello","Camisa","Pantalón","Botas","Iris","Corte","Sombrero","Boca","Ojos","Prenda","Bajo"]
+const names := ["Piel","Cabello","Camisa","Pantalón","Botas","Iris","Corte","Sombrero","Boca","Ojos","Pañuelo","Cinturón"]
 const limits = preload("res://catalogs/art.gd").LIMITS
 var sound := AudioStreamPlayer.new()
 const TAP = preload("res://assets/audio/tap.wav")
@@ -47,7 +47,7 @@ func _ready():
 	world.add_child(actor)
 	base_look = actor.look.duplicate()
 	bust.look = base_look.duplicate()
-	bust.scale = Vector2(4,4)
+	bust.scale = Vector2(3,3)
 	add_child(bust)
 	top.add_theme_constant_override("separation",7)
 	add_child(top)
@@ -108,9 +108,9 @@ func layout():
 	world.scale = Vector2.ONE * (4 if panel == 1 else 1)
 	actor.visible = panel != 3
 	bust.visible = panel == 1
-	bust.position = size*0.5+Vector2(44,-143)
+	bust.position = size*0.5+Vector2(28,-142)
 	if panel == 1:
-		world.position += Vector2(-172,58)
+		world.position += Vector2(-172,90)
 	world.queue_redraw()
 
 func show_tab(i: int):
@@ -272,7 +272,7 @@ func paint():
 			frame.set_corner_radius_all(5)
 			frame.shadow_size=1
 			frame.shadow_offset.y=1
-			world.draw_style_box(frame,Rect2(x-35,-58,70,74))
+			world.draw_style_box(frame,Rect2(x-35,-66,70,74))
 		return
 	for row in range(-9,10):
 		for col in range(-8,9):

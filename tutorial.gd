@@ -93,7 +93,8 @@ func update_guide():
 	var portrait=preload("res://portrait.gd").new()
 	portrait.look=farm.actor.look.duplicate()
 	stage.add_child(portrait)
-	portrait.position=Vector2(20,17)
+	portrait.crop=portrait.CLOSE
+	portrait.position=Vector2(18,16)
 	text("Nv. %d · %d / %d XP"%[s.level,s.xp,m.xp_needed],Rect2(85,18,170,43),22)
 	box(Rect2(88,60,151,14),"70412b",DARK,7,2)
 	if s.xp>0: box(Rect2(90,62,147*minf(1.0,float(s.xp)/m.xp_needed),10),"4bbfea","4bbfea",5,0)

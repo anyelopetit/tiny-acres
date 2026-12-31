@@ -9,10 +9,10 @@ const SHEETS = {
 	"fence": [preload("res://assets/decorations/fence.png"),32,32,16,1],
 	"hen": [preload("res://assets/animals/gallina.png"),32,32,6,4],
 	"item": [preload("res://assets/ui/items.png"),32,32,16,1],
-	"head": [preload("res://assets/characters/head.png"),64,64,21,8]
+	"head": [preload("res://assets/characters/v2/head.png"),96,96,35,8]
 }
 const REVISION = 1
-const LIMITS = [6,8,6,5,4,4,6,3,3,3,4,3]
+const LIMITS = [6,8,6,5,4,4,8,4,3,3,4,3]
 
 static func fits(entry: Array) -> bool:
 	return entry.size()==5 and entry[0] is Texture2D and entry[0].get_size()==Vector2(entry[1]*entry[3],entry[2]*entry[4])
