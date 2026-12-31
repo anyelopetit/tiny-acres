@@ -1,6 +1,6 @@
 # Cuentas: diseño para cerrar el issue #14
 
-Propuesta del 30 de diciembre de 2026 sobre `main` (`3859690`). Nada de esto está programado. Parte del Supabase que ya funciona ([Jugar en línea](JUGAR_EN_LINEA.md)); no lo sustituye.
+Propuesta del 30 de diciembre de 2026 sobre `main` (`3859690`). La parte del servidor está en `supabase/migrations/20261231120000_accounts.sql`, probada en local y sin aplicar al servicio. El resto no está programado. Parte del Supabase que ya funciona ([Jugar en línea](JUGAR_EN_LINEA.md)); no lo sustituye.
 
 ## Qué falta
 
@@ -21,7 +21,7 @@ Propuesta del 30 de diciembre de 2026 sobre `main` (`3859690`). Nada de esto est
 ## Cambios
 
 1. **Servidor**, en una migración nueva:
-   - Tabla `backups` con las cinco últimas copias apartadas de cada jugador. Copia ahí `players.previous` antes de dejar de usarla.
+   - Tabla `backups` con las cinco últimas copias apartadas de cada jugador. Copia ahí `players.previous`; la columna se conserva sin uso para poder volver atrás.
    - `backup_list` y `backup_restore`. Restaurar aparta primero la finca actual. Nunca suma saldos.
    - El código de otro teléfono caduca a los 15 minutos.
    - `account_delete` borra jugador, amistades, riegos, copias y todos sus accesos.
