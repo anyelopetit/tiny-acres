@@ -11,7 +11,7 @@ import android.content.Intent;
 import android.os.Build;
 
 /**
- * Avisos de cosecha. notice.gd llama a schedule y clear; Android despierta a onReceive a su hora.
+ * Avisos de cosecha y de energía. notice.gd llama a schedule y clear; Android despierta a onReceive a su hora.
  * Usa alarmas inexactas para no pedir otro permiso: el aviso puede llegar unos minutos tarde.
  * Un reinicio del teléfono las borra y se vuelven a programar al salir del juego.
  */
@@ -49,7 +49,7 @@ public class Harvest extends BroadcastReceiver {
 		NotificationManager notices = context.getSystemService(NotificationManager.class);
 		Notification.Builder notice;
 		if (Build.VERSION.SDK_INT >= 26) {
-			notices.createNotificationChannel(new NotificationChannel(CHANNEL, "Cosechas listas", NotificationManager.IMPORTANCE_DEFAULT));
+			notices.createNotificationChannel(new NotificationChannel(CHANNEL, "Avisos de la finca", NotificationManager.IMPORTANCE_DEFAULT));
 			notice = new Notification.Builder(context, CHANNEL);
 		} else {
 			notice = new Notification.Builder(context);

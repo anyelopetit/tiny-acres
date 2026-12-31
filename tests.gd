@@ -30,13 +30,13 @@ func run():
 	if DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("/tmp/tiny-acres-home.png")
-	assert(scene.menu.get_child(3).disabled)
-	scene.menu.get_child(2).pressed.emit()
+	assert(press(scene, "Continuar", false) == 0)
+	press(scene, "Nueva partida")
 	var farm = scene.campaign_save.read().state.seed
 	scene.get_child(-1).leave()
 	assert(scene.campaign_save.exists())
 	scene.home()
-	assert(not scene.menu.get_child(3).disabled)
+	assert(press(scene, "Continuar", false) == 1)
 	scene.settings()
 	scene.menu.get_child(3).value = 25
 	scene.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
@@ -44,9 +44,14 @@ func run():
 	scene.toggle("reduced")
 	scene.toggle("vibration")
 	scene.home()
-	scene.menu.get_child(3).pressed.emit()
+	press(scene, "Continuar")
 	var saved = Store.new(path + "ui").restore()
 	assert(scene.campaign_save.read().state.seed == farm and saved.volume == 25 and saved.reduced and not saved.vibration)
 	print("PASS: save, recovery, duplicate operations, menu, settings and resume")
 	quit()
 
+func press(scene, caption: String, emit := true) -> int:
+	var found: Array = scene.menu.find_children("*", "Button", true, false).filter(func(b): return b.text.begins_with(caption))
+	if emit:
+		found[0].pressed.emit()
+	return found.size()

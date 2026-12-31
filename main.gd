@@ -13,36 +13,19 @@ var menu := VBoxContainer.new()
 var notice: Label
 
 const Logo = preload("res://assets/branding/logo.png")
+const Kit = preload("res://ui/kit.gd")
+const WOOD := "9c5024"
+var tiles: HBoxContainer
 const TitleFont = preload("res://assets/fonts/title.ttf")
-const TextFont = preload("res://assets/fonts/text.ttf")
-func _draw():
-	var unit := size.y / 135.0
-	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE * unit)
-	var width := ceili(size.x / unit)
-	draw_rect(Rect2(0, 0, width, 135), Color("#ffcc86"))
-	for x in range(0, width, 2):
-		var ridge := roundi(48 + 8 * sin(x * 0.08) + 4 * cos(x * 0.15))
-		draw_rect(Rect2(x, ridge, 2, 135 - ridge), Color("#8ab588"))
-	for layer in range(2):
-		var color := Color("#427c63") if layer == 0 else Color("#194d40")
-		for x in range(-5, width + 12, 12):
-			var base := 84 + 31 * layer + roundi(6 * sin(x * 0.07))
-			var top := base - 40 - roundi(13 * cos(x + layer))
-			for row in range(0, base - top, 2):
-				var radius := 1 + floori(row / 4.0) - floori(row / 10.0) * 2
-				draw_rect(Rect2(x - radius, top + row, radius * 2, 2), color)
-			draw_rect(Rect2(x - 6, base, 12, 136 - base), color)
-	draw_rect(Rect2(width * 0.5 - 54, 3, 108, 129), Color("#522e23"))
-	draw_rect(Rect2(width * 0.5 - 53, 4, 106, 127), Color("#f6bd66"))
-	draw_rect(Rect2(width * 0.5 - 52, 5, 104, 125), Color("#103b32"))
-
 func _ready():
 	add_child(net)
 	Notice.clear()
 	theme = Theme.new()
-	theme.default_font = TextFont
+	theme.default_font = TitleFont
 	theme.default_font_size = 22
 	resized.connect(queue_redraw)
+	menu.draw.connect(paint_board)
+	menu.visibility_changed.connect(queue_redraw)
 	if campaign_save == null:
 		campaign_save = CoreSave.new(disk.prefix+".json")
 	state = disk.restore()
@@ -77,59 +60,75 @@ func label(text: String) -> Label:
 	var item := Label.new()
 	item.text = text
 	item.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	item.add_theme_color_override("font_color", Color(Kit.Ink))
 	menu.add_child(item)
 	return item
 
 func title(text: String):
+	tiles = null
 	for child in menu.get_children():
 		menu.remove_child(child)
 		child.queue_free()
 	var heading := label(text)
 	heading.add_theme_font_override("font", TitleFont)
 	heading.add_theme_font_size_override("font_size", 44)
-	heading.modulate = Color("#ffe49c")
 	notice = label("")
-	notice.custom_minimum_size.y = 0
-	notice.modulate = Color("#ffcf87")
+	notice.add_theme_font_size_override("font_size", 17)
+	notice.add_theme_color_override("font_color", Color("b3361c"))
 
-func button(text: String, action: Callable) -> Button:
+func button(text: String, action: Callable, bg := WOOD, px := 28) -> Button:
 	var item := Button.new()
 	item.text = text
-	item.custom_minimum_size.y = 54
-	item.add_theme_font_override("font", TitleFont)
-	item.add_theme_font_size_override("font_size", 34)
-	item.add_theme_color_override("font_color", Color("#fff2d5"))
-	for kind in ["normal", "hover", "pressed", "disabled"]:
-		var style := StyleBoxFlat.new()
-		style.bg_color = {"normal":"#287853","hover":"#36895f","pressed":"#185639","disabled":"#25473e"}[kind]
-		style.set_corner_radius_all(7)
-		style.set_border_width_all(3)
-		style.border_color = Color("#dfa65b") if kind != "disabled" else Color("#64786b")
-		style.shadow_color = Color("#542d1b")
-		style.shadow_size = 2
-		style.shadow_offset.y = 2
-		item.add_theme_stylebox_override(kind, style)
+	item.custom_minimum_size.y = 52
+	Kit.dress(item, bg, px)
 	item.pressed.connect(action)
 	menu.add_child(item)
-	preload("res://ui/finish.gd").bevel(item)
 	return item
+
+func tile(text: String, icon: int, action: Callable):
+	var item := button(text, action, "235a43", 20)
+	item.icon = Kit.Art.sprite(icon, true)
+	item.add_theme_constant_override("icon_max_width", 38)
+	item.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	item.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+	item.custom_minimum_size.y = 80
+	item.size_flags_horizontal = SIZE_EXPAND_FILL
+	item.reparent(tiles)
+
+# Tablero de madera dibujado por el propio menú: siempre queda centrado con sus botones.
+func paint_board():
+	var top := 78.0 if tiles != null else 0.0
+	var area := Rect2(0, top, menu.size.x, menu.size.y - top).grow(20)
+	menu.draw_style_box(Kit.style("74391f", Kit.Ink, 24, 4), area.grow(8))
+	menu.draw_style_box(Kit.style("cc7333", "ffcd61", 19, 3), area.grow(3))
+	menu.draw_style_box(Kit.style(Kit.Paper, "8e4924", 13, 3), area.grow(-6))
+
+func has_old() -> bool:
+	return state.seed != 0
 
 func home():
 	title("")
+	menu.get_child(0).hide()
 	var logo := TextureRect.new()
 	logo.texture = Logo
 	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	logo.custom_minimum_size.y = 184
-	var old := menu.get_child(0)
-	old.replace_by(logo)
-	old.queue_free()
-	button("Nueva partida", new_campaign)
-	button("Continuar", open_campaign).disabled = not campaign_save.exists()
-	if state.seed != 0:
+	logo.custom_minimum_size.y = 150 if has_old() else 176
+	menu.add_child(logo)
+	menu.move_child(logo, 0)
+	if campaign_save.exists():
+		var saved: Dictionary = campaign_save.read().state
+		button("Continuar" + (" · Nivel %d" % saved.level if saved.has("level") else ""), open_campaign, Kit.Green, 34).custom_minimum_size.y = 64
+		button("Nueva partida", new_campaign)
+	else:
+		button("Nueva partida", new_campaign, Kit.Green, 34).custom_minimum_size.y = 64
+	if has_old():
 		button("Partida de la versión 0.2", old_farm)
-	button("Ajustes", settings)
-	button("Taller de arte", workshop)
+	tiles = HBoxContainer.new()
+	tiles.add_theme_constant_override("separation", 10)
+	menu.add_child(tiles)
+	tile("Ajustes", 14, settings)
+	tile("Taller", 4, workshop)
 
 func update_value(key: String, value: Variant) -> bool:
 	var next := Game.change(state, str(state.revision + 1), key, value)

@@ -4,6 +4,7 @@ const Goods={"harvest_radish":"radish","harvest_carrot":"carrot","harvest_corn":
 	"clear_tree":"wood","clear_log":"wood","made_egg":"egg","made_flour":"flour","made_bread":"bread"}
 const Symbols={"water":1,"sold_radish":0,"axe":3,"pick":4,"sectors":2,"has_stand":13,
 	"basket":6,"built_fence":11,"specials":15,"orders":14,"daily":10,"orders_since_5":14}
+const Goals=preload("res://ui/goals.gd")
 const Daily=preload("res://ui/daily.gd")
 var farm
 var today:=false
@@ -32,6 +33,19 @@ func claim():
 	if not visible or not farm.game.mission().can_claim: return
 	if farm.send({"op":"claim"}): render()
 	else: hide()
+
+## Las tres novedades más cercanas, cada una con su nivel.
+func upcoming(level:int):
+	var next:=[]
+	for l in range(level+1,farm.Cat.MAX_LEVEL+1):
+		for id in Goals.unlocks(l): next.append([id,l])
+	if next.is_empty(): return
+	label("Próximas novedades",Rect2(520,275,320,24),18,"285a32")
+	for i in mini(3,next.size()):
+		var x:=520+i*108
+		Goals.thumbnail(self,next[i][0],Rect2(x+8,298,40,40),Goals.house_stage(next[i][1]))
+		label("Nv. %d"%next[i][1],Rect2(x+48,304,54,28),17)
+		label(Goals.title(farm,next[i][0]),Rect2(x-2,336,108,20),15)
 
 func render():
 	clear()
@@ -62,24 +76,26 @@ func render():
 			building.region=farm.V.region(index,224,5)
 			picture(building,rect)
 		label(farm.Names[g.id],Rect2(158,y,287,32),22)
-		meter(Rect2(170,y+39,190,15),g.have,g.need)
-		label("%d/%d"%[g.have,g.need],Rect2(362,y+30,82,31),21,"357631" if g.have>=g.need else Ink)
+		meter(Rect2(170,y+39,136,15),g.have,g.need)
+		label("%d/%d"%[g.have,g.need],Rect2(306,y+30,74,31),21,"357631" if g.have>=g.need else Ink)
+		if g.have<g.need and not m.claimed: button("Ir",Rect2(384,y+16,72,45),Goals.go.bind(farm,g.id,g.need),"ffdb84",true,21)
 		y+=83
 	label("Nivel %d"%(s.level+1) if m.xp_needed else "Último nivel",Rect2(505,119,344,44),30,"285a32")
 	if m.xp_needed:
 		meter(Rect2(538,172,283,20),s.xp,m.xp_needed)
-		label("%d / %d XP"%[s.xp,m.xp_needed],Rect2(510,196,340,32))
+		label("XP completa · Cumple los objetivos" if s.xp>=m.xp_needed and not m.can_claim else "%d / %d XP"%[s.xp,m.xp_needed],Rect2(500,195,358,30),21)
 	else:
-		picture(Art.sprite(15,true),Rect2(638,157,84,78))
-	panel(Rect2(520,240,320,89),"ffdf94","cc883e")
-	label("Premio recibido" if m.claimed else "Recompensa",Rect2(523,244,314,34),23)
-	picture(Art.sprite(0,true),Rect2(557,280,37,37))
-	label("+%d"%m.coins,Rect2(595,279,91,37),25)
-	label("+%d XP"%m.xp if m.xp else "Trofeo",Rect2(686,279,140,37),25)
+		picture(Art.sprite(15,true),Rect2(638,157,84,68))
+	panel(Rect2(520,230,320,44),"ffdf94","cc883e")
+	label("Recibido" if m.claimed else "Premio",Rect2(526,233,96,38),20)
+	picture(Art.sprite(0,true),Rect2(626,236,32,32))
+	label("+%d"%m.coins,Rect2(658,233,70,38),21)
+	label("+%d XP"%m.xp if m.xp else "Trofeo",Rect2(730,233,104,38),21)
+	upcoming(s.level)
 	if m.can_claim:
-		button("Reclamar",Rect2(547,355,265,61),claim)
+		button("Reclamar",Rect2(547,374,265,61),claim)
 	else:
 		var hint:="Completa los objetivos"
 		if m.claimed: hint="Faltan %d XP"%maxi(0,m.xp_needed-s.xp) if m.xp_needed else "Pronto habrá más niveles"
-		label(hint,Rect2(506,338,346,37),22)
-		button("Volver a la granja",Rect2(548,379,263,53),hide)
+		label(hint,Rect2(506,356,346,26),19)
+		button("Volver a la granja",Rect2(548,384,263,51),hide)

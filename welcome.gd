@@ -22,20 +22,12 @@ func layout():
 	var k:=minf(size.x/960.0,size.y/540.0)
 	stage.scale=Vector2.ONE*k
 	stage.position=(size-stage.size*k)/2
-	queue_redraw()
-
-func _draw():
-	var k:=maxf(size.x/960.0,size.y/540.0)
-	var extent:=Vector2(960,540)*k
-	if page!="tutorial":
-		draw_texture_rect(Valley,Rect2((size-extent)/2,extent),false)
 
 func clear(id:String):
 	page=id
 	for child in stage.get_children():
 		stage.remove_child(child)
 		child.queue_free()
-	queue_redraw()
 
 func box(rect:Rect2,bg:String,border:String=DARK,radius:=14,width:=3)->Panel:
 	var p:=Panel.new()

@@ -48,12 +48,12 @@ func enter(account:String):
 	if not campaign_save.exists() and (state.seed==0 or account!="guest"):
 		open_campaign()
 
+func has_old()->bool:
+	return super() and profile=="guest"
+
 func home():
 	super()
-	if profile!="guest" and state.seed!=0:
-		menu.get_child(4).hide()
-	menu.get_child(0).custom_minimum_size.y=60 if state.seed!=0 else 105
-	button("Cambiar cuenta",show_entry)
+	tile("Cuenta",12,show_entry)
 
 func open_campaign():
 	var fresh:bool=not campaign_save.exists()
@@ -72,12 +72,9 @@ func open_campaign():
 	guide.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 func _draw():
+	# Detrás de la finca solo hay prado, nunca la ilustración de la bienvenida.
+	if not menu.visible and entry==null:
+		draw_rect(Rect2(Vector2.ZERO,size),Color("a4ce51"))
+		return
 	var extent:=Vector2(960,540)*maxf(size.x/960.0,size.y/540.0)
 	draw_texture_rect(Welcome.Valley,Rect2((size-extent)*0.5,extent),false)
-	if menu.visible:
-		var panel:=StyleBoxFlat.new()
-		panel.bg_color=Color("163d31")
-		panel.border_color=Color("733712")
-		panel.set_border_width_all(5)
-		panel.set_corner_radius_all(20)
-		draw_style_box(panel,Rect2((size-Vector2(410,530))*0.5,Vector2(410,530)))

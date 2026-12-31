@@ -2,7 +2,7 @@ extends "res://ui/kit.gd"
 
 const Game=preload("res://core/game.gd")
 const Cat=Game.Cat
-const Garden=preload("res://assets/decorations/garden.png")
+const Goals=preload("res://ui/goals.gd")
 var farm
 var page:String
 var tab:int
@@ -86,25 +86,21 @@ func execute(op:Dictionary):
 	render()
 
 func thumbnail(id:String,r:Rect2):
-	var tex:=AtlasTexture.new()
-	if Cat.TOOLS.has(id):
-		picture(Art.sprite(3 if Cat.TOOLS[id].tool=="axe" else 4,true),r)
-		return
-	if id=="house" or id in ["coop","mill","oven","stand"]:
-		var frame:=mini(farm.game.s.house+1,Cat.HOUSE.size()-1) if id=="house" else 6+["coop","mill","oven","stand"].find(id)
-		tex.atlas=farm.Houses
-		tex.region=farm.V.region(frame,224,5)
-	elif id=="fountain":
-		var c:=r.get_center()
-		panel(Rect2(c-Vector2(34,5),Vector2(68,34)),"66bee6","9b8360",16,5)
-		panel(Rect2(c-Vector2(6,20),Vector2(12,30)),"eedab5","987853",5)
-		panel(Rect2(c-Vector2(12,27),Vector2(24,16)),"90ddfc","567984",8)
-		return
-	else:
-		tex.atlas=Garden
-		tex.region=Rect2(["fence","path","flowers","bench"].find(id)*48,0,48,48)
-	tex.filter_clip=true
-	picture(tex,r)
+	Goals.thumbnail(self,id,r,mini(farm.game.s.house+1,Cat.HOUSE.size()-1))
+
+func listed(index:int)->Array:
+	if index==2: return Cat.TOOLS.keys()
+	var ids:Array=["house"] if index==0 else []
+	for key in Cat.BUILDINGS:
+		if Cat.BUILDINGS[key].get("decor",false)==(index==1): ids.append(key)
+	return ids
+
+## Abre la pestaña donde está esa pieza.
+func find(id:String):
+	for i in 3:
+		if listed(i).has(id):
+			tab=i
+			choose(listed(i).find(id))
 
 func plans():
 	var s:Dictionary=farm.game.s
@@ -117,11 +113,7 @@ func plans():
 	var tabs:=["Finca","Jardín","Taller"]
 	for i in 3:
 		button(tabs[i],Rect2(93+i*144,129,137,49),category.bind(i),Green if i==tab else Paper)
-	var ids:Array=["house"] if tab==0 else []
-	if tab==2: ids=Cat.TOOLS.keys()
-	else:
-		for key in Cat.BUILDINGS:
-			if Cat.BUILDINGS[key].get("decor",false)==(tab==1): ids.append(key)
+	var ids:=listed(tab)
 	for i in ids.size():
 		var r:=Rect2(99+i%3*140,193+i/3*124,130,113)
 		button("",r,choose.bind(i),"ffdb84" if selected==i else Paper)

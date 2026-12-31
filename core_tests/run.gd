@@ -514,9 +514,18 @@ func test_notices() -> void:
 	for i in 3:
 		g.s.plots[Game.key(Map.SPROUTS[i])].watered_at = T0 + i * 10
 	g.s.plots["30,30"] = {"crop": "carrot", "watered_at": T0}
-	eq(Notice.plan(g.s, T0), [{"at": T0 + 80, "text": "Ya puedes cosechar 3 rábanos. ¡Tu finca te espera!"},
-		{"at": T0 + 300, "text": "Tu zanahoria ya se puede cosechar. ¡Tu finca te espera!"}], "un aviso por cosecha")
+	eq(Notice.plan(g.s, T0), [{"at": T0 + 80, "title": "¡Cosecha lista!", "text": "Ya puedes cosechar 3 rábanos. ¡Tu finca te espera!"},
+		{"at": T0 + 300, "title": "¡Cosecha lista!", "text": "Tu zanahoria ya se puede cosechar. ¡Tu finca te espera!"}], "un aviso por cosecha")
 	eq(Notice.plan(g.s, T0 + 300), [], "lo maduro no avisa otra vez")
+	g.s.energy -= 2
+	g.s.energy_at = T0
+	var full: Dictionary = Notice.plan(g.s, T0 + 300).back()
+	eq([full.at, full.title], [T0 + 2 * Cat.ENERGY_SECONDS, "¡Energía completa!"], "aviso de energía")
+	g.tick(full.at - 1)
+	eq(g.s.energy < g.energy_max(), true, "un segundo antes aún falta")
+	g.tick(full.at)
+	eq(g.s.energy, g.energy_max(), "a la hora del aviso está completa")
+	eq(Notice.plan(g.s, full.at), [], "con la energía completa no hay aviso")
 
 
 func _damage(p: String) -> void:

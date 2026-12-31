@@ -1,7 +1,7 @@
-// Avisos de cosecha en iPhone. No expone nada a Godot: notice.gd deja dos archivos en user://
+// Avisos de cosecha y de energía en iPhone. No expone nada a Godot: notice.gd deja dos archivos en user://
 // (Documents) y esto los lee.
-//   notices.ask    el jugador ya regó: es momento de pedir permiso
-//   notices.json   [{"at": segundos, "text": "..."}] escrito al salir del juego
+//   notices.ask    el jugador ya regó o despejó: es momento de pedir permiso
+//   notices.json   [{"at": segundos, "title": "...", "text": "..."}] escrito al salir del juego
 #import <UIKit/UIKit.h>
 #import <UserNotifications/UserNotifications.h>
 
@@ -31,7 +31,7 @@ static void schedule() {
 	for (NSDictionary *notice in plan) {
 		NSTimeInterval wait = [notice[@"at"] doubleValue] - NSDate.date.timeIntervalSince1970;
 		UNMutableNotificationContent *content = [UNMutableNotificationContent new];
-		content.title = @"¡Cosecha lista!";
+		content.title = notice[@"title"];
 		content.body = notice[@"text"];
 		content.sound = UNNotificationSound.defaultSound;
 		UNNotificationTrigger *when = [UNTimeIntervalNotificationTrigger triggerWithTimeInterval:MAX(1, wait) repeats:NO];

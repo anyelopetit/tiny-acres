@@ -50,9 +50,9 @@ supabase/run_tests.sh "$G" --script tests/friends.gd
 
 La primera comprueba las reglas del servidor. La segunda juega con dos personas y un segundo teléfono. `supabase/tests_server.ts` sustituye a Supabase y ejecuta las migraciones en un Postgres temporal; para probar el servicio real, ejecutar `"$G" --script tests/friends.gd` sin el script de Supabase (crea cuentas anónimas de prueba).
 
-# Avisos de cosecha
+# Avisos de cosecha y de energía
 
-Al regar por primera vez el teléfono pide permiso para notificar. Al salir del juego, `notice.gd` programa un aviso por cada grupo de cultivos que madura a la vez; al volver, los quita. No hace falta servidor. En Android los cultivos cortos pueden retrasarse unos minutos y los largos hasta una hora, y un reinicio del teléfono borra los avisos pendientes.
+Al regar o despejar por primera vez el teléfono pide permiso para notificar. Al salir del juego, `notice.gd` programa un aviso por cada grupo de cultivos que madura a la vez y otro para cuando la energía vuelva a estar completa; al volver, los quita. No hace falta servidor. En Android los cultivos cortos pueden retrasarse unos minutos y los largos hasta una hora, y un reinicio del teléfono borra los avisos pendientes.
 
 ## Android
 
