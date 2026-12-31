@@ -15,7 +15,7 @@ La finca la calcula el teléfono, así que un jugador podría alterar la suya. A
 
 ## Activar el servicio
 
-Hecho el 30 de diciembre de 2026, salvo el paso 3. Las migraciones nuevas se aplican con `supabase db push --remote`. `20261231120000_accounts.sql` está pendiente de aplicar, después de `20261231000000` y `20261231010000`, que están en el PR #29.
+Hecho el 30 de diciembre de 2026, salvo el paso 3. Las migraciones nuevas se aplican con `supabase db push --remote`. `20261231120000_accounts.sql` está pendiente de aplicar.
 
 1. Crear un proyecto en [Supabase](https://supabase.com/dashboard).
 2. En Authentication, activar las cuentas anónimas (*Anonymous sign-ins*).
