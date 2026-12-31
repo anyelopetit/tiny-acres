@@ -4,8 +4,9 @@ La finca funciona siempre sin conexión. En **Amigos → Activar** el jugador cr
 
 ## Qué hace
 
-- **Copia en la nube.** Se sube unos segundos después de guardar en el teléfono. Si otro teléfono guardó antes, el juego pregunta con cuál seguir y aparta la otra: en el teléfono como `farm.json.antes-nube` y en el servidor en `players.previous`.
-- **Otro teléfono.** «Usar mi finca en otro teléfono» da un código secreto de un solo uso. Sin ese código ni el teléfono original no se recupera la cuenta anónima.
+- **Copia en la nube.** Se sube unos segundos después de guardar en el teléfono. Si otro teléfono guardó antes, el juego pregunta con cuál seguir y aparta la otra: en el teléfono como `farm.json.antes-nube` y en el servidor en `backups`, que guarda las cinco últimas. Se recuperan con `backup_list` y `backup_restore`; falta la pantalla.
+- **Otro teléfono.** «Usar mi finca en otro teléfono» da un código secreto de un solo uso que caduca a los 15 minutos. Sin ese código ni el teléfono original no se recupera la cuenta anónima.
+- **Borrar la cuenta.** `account_delete` borra finca, copias, amigos, riegos y el acceso de todos sus teléfonos. Falta la pantalla.
 - **Visitas.** Solo entre amigos aceptados. El servidor entrega lo que se ve al pasear; el oro, la mochila y las semillas no salen.
 - **En directo.** Quien visita y el dueño se ven caminar y trabajar. Los cambios del dueño aparecen sin salir de la visita.
 - **Riego.** Cinco por amigo y día (UTC), validados en el servidor. El cultivo crece desde el momento del riego aunque el dueño no esté.
@@ -14,7 +15,7 @@ La finca la calcula el teléfono, así que un jugador podría alterar la suya. A
 
 ## Activar el servicio
 
-Hecho el 30 de diciembre de 2026, salvo el paso 3. Las migraciones nuevas se aplican con `supabase db push --remote`.
+Hecho el 30 de diciembre de 2026, salvo el paso 3. Las migraciones nuevas se aplican con `supabase db push --remote`. `20261231120000_accounts.sql` está pendiente de aplicar, después de `20261231000000` y `20261231010000`, que están en el PR #29.
 
 1. Crear un proyecto en [Supabase](https://supabase.com/dashboard).
 2. En Authentication, activar las cuentas anónimas (*Anonymous sign-ins*).

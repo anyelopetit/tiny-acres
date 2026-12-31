@@ -28,6 +28,8 @@ alter table realtime.messages enable row level security;
 create function realtime.topic() returns text language sql stable as $$ select nullif(current_setting('realtime.topic', true), '') $$;
 grant usage on schema auth, realtime to authenticated, anon;
 grant select, insert on realtime.messages to authenticated, anon;
+alter default privileges in schema public grant all on tables to anon, authenticated;
+alter default privileges in schema public grant execute on functions to anon, authenticated;
 SQL
 for f in "$here"/migrations/*.sql; do run -1 -f "$f"; done
 if [ $# -eq 0 ]; then

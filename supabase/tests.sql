@@ -26,7 +26,7 @@ select pg_temp.eq(farm_pull(3)::text, '{}', 'sin novedades');
 do $$ begin perform farm_push(3, 'envio-aaaaaaaaaaaa5', pg_temp.farm(9, 100), pg_temp.look()); raise 'FALLA: nivel 100 aceptado'; exception when check_violation then null; end $$;
 select pg_temp.eq(farm_pull(2)->'state'->>'seed', '9', 'hay una versión nueva');
 reset role;
-select pg_temp.eq((select previous->>'seed' from players), '1', 'la finca anterior se conserva');
+select pg_temp.eq((select string_agg(state->>'seed', ',') from backups), '1', 'la finca anterior se conserva');
 set role authenticated;
 do $$ begin perform farm_push(3, 'envio-aaaaaaaaaaaa4', '[]', pg_temp.look()); raise 'FALLA: finca no válida aceptada'; exception when raise_exception then if sqlerrm <> 'finca_no_valida' then raise; end if; end $$;
 do $$ begin perform 1 from players; raise 'FALLA: tabla legible'; exception when insufficient_privilege then null; end $$;
@@ -81,3 +81,66 @@ select pg_temp.eq(friend_block((select v from t where k = 'b')::uuid), 'bloquead
 select pg_temp.be('b');
 select pg_temp.eq(friend_ask((select v from t where k = 'ca')), 'no_existe', 'el bloqueado no la encuentra');
 select pg_temp.eq(pg_temp.enters('farm:' || (select v from t where k = 'a')), 'no', 'canal tras el bloqueo');
+
+-- Copias: Eva (e) tiene dos conflictos seguidos y recupera la primera
+reset role;
+insert into auth.users select ('00000000-0000-0000-0000-00000000000' || c)::uuid from unnest(array['e', 'f', '1']) c;
+create function pg_temp.coins(n int) returns jsonb language sql as $$ select pg_temp.farm(5, 1) || jsonb_build_object('coins', n) $$;
+create function pg_temp.kept() returns text language sql as $$ select coalesce(string_agg(b->>'coins', ',' order by n), '') from jsonb_array_elements(backup_list()) with ordinality x(b, n) $$;
+set role authenticated;
+select pg_temp.be('e');
+select farm_push(0, 'envio-eeeeeeeeeeee1', pg_temp.coins(100), pg_temp.look());
+select farm_push(1, 'envio-eeeeeeeeeeee2', pg_temp.coins(110), pg_temp.look());
+select pg_temp.eq(pg_temp.kept(), '', 'guardar normalmente no crea copias');
+select farm_push(1, 'envio-eeeeeeeeeeee3', pg_temp.coins(200), pg_temp.look(), true);
+select farm_push(1, 'envio-eeeeeeeeeeee3', pg_temp.coins(200), pg_temp.look(), true);
+select pg_temp.eq(pg_temp.kept(), '110', 'repetir el envío no crea otra copia');
+select farm_push(1, 'envio-eeeeeeeeeeee4', pg_temp.coins(300), pg_temp.look(), true);
+select pg_temp.eq(pg_temp.kept(), '200,110', 'dos conflictos, dos copias');
+insert into t select 'copia', backup_list()->1->>'id';
+select pg_temp.be('f');
+select pg_temp.eq(backup_list()::text, '[]', 'otra cuenta no ve las copias');
+select pg_temp.eq(backup_restore((select v from t where k = 'copia')::bigint, 0)->>'status', 'no_existe', 'otra cuenta no las recupera');
+select pg_temp.be('e');
+select pg_temp.eq(backup_restore((select v from t where k = 'copia')::bigint, 4)->>'status', 'conflict', 'recuperar sin estar al día');
+select pg_temp.eq(pg_temp.kept(), '200,110', 'el conflicto no toca las copias');
+select pg_temp.eq(backup_restore((select v from t where k = 'copia')::bigint, 5)->'state'->>'coins', '110', 'recuperar la primera');
+select pg_temp.eq(pg_temp.kept(), '300,200', 'la actual se aparta');
+select pg_temp.eq(farm_pull(5)->'state'->>'coins', '110', 'el otro teléfono la recibe');
+select pg_temp.eq(farm_push(6, 'envio-eeeeeeeeeeee5', pg_temp.coins(120), pg_temp.look())->>'status', 'ok', 'se sigue jugando');
+select farm_push(0, 'envio-eeeeeeeee-' || lpad(n::text, 4, '0'), pg_temp.coins(n), pg_temp.look(), true) from generate_series(1, 7) n;
+select pg_temp.eq(pg_temp.kept(), '6,5,4,3,2', 'como mucho cinco');
+do $$ begin perform 1 from backups; raise 'FALLA: copias legibles'; exception when insufficient_privilege then null; end $$;
+do $$ begin perform private.set_aside(null); raise 'FALLA: función interna accesible'; exception when insufficient_privilege then null; end $$;
+
+-- El código caduca
+insert into t select 'tarde', link_code();
+reset role; update players set link_until = now() - interval '1 second' where link is not null; set role authenticated;
+select pg_temp.be('1');
+select pg_temp.eq(device_link((select v from t where k = 'tarde')), 'no_existe', 'código caducado');
+select pg_temp.be('e'); insert into t select 'pronto', link_code();
+select pg_temp.be('1');
+select pg_temp.eq(device_link((select v from t where k = 'pronto')), 'enlazado', 'código reciente');
+
+-- Borrar la cuenta desde el segundo teléfono
+select pg_temp.be('e'); insert into t select 'e', friend_list()->>'id';
+select pg_temp.be('f'); insert into t select 'cf', friend_list()->>'code';
+select pg_temp.be('e'); select friend_ask((select v from t where k = 'cf'));
+select pg_temp.be('f'); select friend_answer((select v from t where k = 'e')::uuid, true);
+select pg_temp.be('1');
+select pg_temp.eq(account_delete(), 'borrada', 'borrar la cuenta');
+reset role;
+select pg_temp.eq((select count(*) from players where id = (select v from t where k = 'e')::uuid)::text, '0', 'sin finca');
+select pg_temp.eq((select count(*) from backups where player = (select v from t where k = 'e')::uuid)::text, '0', 'sin copias');
+select pg_temp.eq((select string_agg(right(id::text, 1), ',' order by id) from auth.users), 'a,b,c,d,f', 'solo se borran sus accesos');
+set role authenticated;
+select pg_temp.be('f');
+select pg_temp.eq(friend_list()->>'friends', '[]', 'desaparece de los amigos');
+select pg_temp.be('e');
+do $$ begin perform friend_list(); raise 'FALLA: la cuenta borrada vuelve'; exception when foreign_key_violation then null; end $$;
+
+-- Sin entrar no se puede nada
+reset role; set role anon;
+do $$ declare q text; begin foreach q in array array['backup_list()', 'backup_restore(1,1)', 'account_delete()', 'farm_push(0,null,null,null)', 'link_code()', 'device_link(null)'] loop
+  begin execute 'select public.' || q; raise 'FALLA: anon puede %', q; exception when insufficient_privilege then null; end;
+end loop; end $$;
