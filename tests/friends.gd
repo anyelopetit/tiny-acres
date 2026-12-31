@@ -41,9 +41,9 @@ func player(who: String):
 	var main = Main.instantiate()
 	main.disk = preload("res://store.gd").new("user://friends_%s_%d_" % [who, Time.get_ticks_usec()])
 	screen.add_child(main)
-	main.size = Vector2(960, 540)
 	await process_frame
 	main.new_campaign()
+	main.state.reduced = true
 	await process_frame
 	return main
 
@@ -55,12 +55,12 @@ func visit(main):
 	return found.back() if found else null
 
 func press(view, start: String, type := ""):
-	if not view.panel.visible or view.page != "Amigos":
+	if not view.social.visible or view.page != "Amigos":
 		view.show_page("Amigos")
 	if type != "":
-		view.choices.get_children().filter(func(c): return c is LineEdit)[0].text = type
-	for b in view.choices.get_children():
-		if b is Button and b.text.begins_with(start):
+		view.social.stage.get_children().filter(func(c): return c is LineEdit)[0].text = type
+	for b in view.social.stage.get_children():
+		if b is Button and (b.text.begins_with(start) or b.tooltip_text.begins_with(start)):
 			b.pressed.emit()
 			await until("respuesta de " + start, func(): return not is_instance_valid(view) or not view.online.working)
 			return
@@ -99,7 +99,12 @@ func run():
 
 	# Beto entra en la finca de Ana y los dos se ven
 	fb.show_page("Amigos")
+	check(b.net.social.friends[0].look == a.state.look, "retrato de Ana")
 	await shot("beto", "lista")
+	fb.show_page("Competiciones")
+	check(fb.social.ranking().size()==2, "clasificación entre amigos")
+	await shot("beto", "liga")
+	fb.show_page("Amigos")
 	await press(fb, "Visitar a Ana")
 	var v = visit(b)
 	check(v != null and not fb.visible, "visita abierta: " + fb.online.said)
@@ -120,9 +125,9 @@ func run():
 	fa.show_page("Mercado")
 	v.tap(dry)
 	await until("riego en la finca de Ana", func(): return fa.game.plot_state(dry) == "growing")
-	check(fa.panel.visible, "no interrumpe lo que Ana tiene abierto")
+	check(fa.shop.visible, "no interrumpe lo que Ana tiene abierto")
 	check("Beto regó" in fa.info.text and fa.game.s.water == fa.Cat.WATER_MAX, "aviso del riego: " + fa.info.text)
-	fa.panel.hide()
+	fa.shop.hide()
 	await shot("ana", "directo-ana")
 	await shot("beto", "directo-beto")
 	await until("aviso visto", func(): return a.net.social.helps.is_empty() and not a.net.busy)
@@ -159,7 +164,7 @@ func run():
 	var fd = farm(d)
 	var first: int = fd.game.s.seed
 	fd.show_page("Amigos")
-	fd.choices.get_children().filter(func(n): return n is LineEdit)[0].text = code
+	fd.social.stage.get_children().filter(func(n): return n is LineEdit)[0].text = code
 	await press(fd, "Abrir la finca de otro")
 	check(not d.net.cloud.is_empty(), "pregunta antes de cambiar: " + fd.online.said)
 	fd.show_page("Amigos")
@@ -192,6 +197,8 @@ func run():
 	# Fincas manipuladas
 	var good = await b.net.rpc_call("farm_visit", {"p_id": a.net.session.get("id", b.net.social.friends[0].id)})
 	check(Net.guest(good, 1) != null, "finca correcta")
+	check(Net.guest(good.merged({"level": 11}, true), 1).s.level == 11, "finca de nivel 11")
+	check(Net.guest(good.merged({"level": 99}, true), 1) == null, "finca de una versión más nueva")
 	for change in [["seed", "x"], ["house", 99], ["sectors", ["0,0"]], ["removed", {"3,3": [64]}], ["plots", {"1,1": {"crop": "oro", "watered_at": 1}}],
 			["plots", {"a,b": {"crop": "", "watered_at": 1}}], ["placed", {"1": {"kind": "coop", "x": 1, "y": 1}}], ["work", {"kind": "coop", "uid": "7", "ready_at": 1}]]:
 		var bad: Dictionary = good.duplicate(true)

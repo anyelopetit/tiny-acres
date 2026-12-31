@@ -23,6 +23,7 @@ select pg_temp.eq(farm_push(0, 'envio-aaaaaaaaaaaa1', pg_temp.farm(1, 2), pg_tem
 select pg_temp.eq(farm_push(0, 'envio-aaaaaaaaaaaa2', pg_temp.farm(1, 3), pg_temp.look())->>'status', 'conflict', 'base antigua');
 select pg_temp.eq(farm_push(2, 'envio-aaaaaaaaaaaa3', pg_temp.farm(9, 0), pg_temp.look())->>'version', '3', 'partida nueva');
 select pg_temp.eq(farm_pull(3)::text, '{}', 'sin novedades');
+do $$ begin perform farm_push(3, 'envio-aaaaaaaaaaaa5', pg_temp.farm(9, 100), pg_temp.look()); raise 'FALLA: nivel 100 aceptado'; exception when check_violation then null; end $$;
 select pg_temp.eq(farm_pull(2)->'state'->>'seed', '9', 'hay una versión nueva');
 reset role;
 select pg_temp.eq((select previous->>'seed' from players), '1', 'la finca anterior se conserva');
@@ -50,11 +51,13 @@ select pg_temp.eq(friend_ask((select v from t where k = 'ca')), 'enviada', 'soli
 select pg_temp.eq(friend_answer((select v from t where k = 'a')::uuid, true), 'no_existe', 'nadie acepta su propia solicitud');
 select pg_temp.eq(farm_visit((select v from t where k = 'a')::uuid)->>'status', 'no_sois_amigos', 'visita sin aceptar');
 select pg_temp.be('a');
+select pg_temp.eq(jsonb_typeof(friend_list()->'friends'->0->'look'), 'null', 'retrato privado antes de aceptar');
 select pg_temp.eq(friend_list()->'friends'->0->>'state', 'received', 'solicitud recibida');
 select pg_temp.eq(friend_answer((select v from t where k = 'b')::uuid, true), 'aceptada', 'aceptar');
 
 -- Visita y riego
 select pg_temp.be('b');
+select pg_temp.eq((friend_list()->'friends'->0->'look' = pg_temp.look())::text, 'true', 'retrato aceptado');
 select pg_temp.eq(farm_visit((select v from t where k = 'a')::uuid)->'farm'->>'seed', '9', 'visita');
 select pg_temp.eq((farm_visit((select v from t where k = 'a')::uuid)->'farm' ?| array['coins','items','seeds','stats','orders'])::text, 'false', 'el inventario es privado');
 select pg_temp.eq(pg_temp.enters('farm:' || (select v from t where k = 'a')), 'sí', 'canal de una amiga');
@@ -66,7 +69,9 @@ reset role;
 insert into helps(helper, owner, cell, seen) select (select v from t where k = 'b')::uuid, (select v from t where k = 'a')::uuid, 'x', true from generate_series(1, 4);
 set role authenticated;
 select pg_temp.eq(farm_help((select v from t where k = 'a')::uuid, '31,30')->>'status', 'ya_ayudaste', 'cinco riegos al día');
+select pg_temp.eq(farm_push(0, 'envio-bbbbbbbbbbbb1', pg_temp.farm(5, 11), pg_temp.look())->>'status', 'ok', 'finca de nivel 11');
 select pg_temp.be('a');
+select pg_temp.eq(farm_visit((select v from t where k = 'b')::uuid)->>'level', '11', 'visita a una finca de nivel 11');
 select pg_temp.eq(friend_list()->'helps'->0->>'cell', '30,33', 'aviso del riego');
 select pg_temp.eq(helps_seen(array[(friend_list()->'helps'->0->>'id')::bigint])::text, '1', 'aviso visto');
 select pg_temp.eq(friend_list()->>'helps', '[]', 'aviso una sola vez');

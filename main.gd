@@ -111,6 +111,7 @@ func button(text: String, action: Callable) -> Button:
 		item.add_theme_stylebox_override(kind, style)
 	item.pressed.connect(action)
 	menu.add_child(item)
+	preload("res://ui/finish.gd").bevel(item)
 	return item
 
 func home():
@@ -275,7 +276,7 @@ func open_campaign():
 			notice.text="Guardado dañado. Se conservan las copias."
 			return
 	if game==null:
-		notice.text="Versión de partida incompatible."
+		notice.text="Actualiza el juego para abrir esta finca."
 		return
 	var view=preload("res://campaign.gd").new()
 	view.game=game

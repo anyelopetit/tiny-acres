@@ -193,7 +193,13 @@ func batches(uid: String, count: int) -> void:
 
 
 func order() -> void:
-	var goods: Dictionary = g.s.orders[0].goods
+	# Elige el primer hueco sin espera.
+	var index := 0
+	for i in g.s.orders.size():
+		if g.order_wait(i) < g.order_wait(index):
+			index = i
+	wait(g.order_wait(index))
+	var goods: Dictionary = g.s.orders[index].goods
 	var ready := false
 	# Se repite porque, para comprar semillas, puede haber vendido algo ya reunido.
 	while not ready:
@@ -204,10 +210,10 @@ func order() -> void:
 			ready = false
 			if not Cat.CROPS.has(i):
 				wait(maxi(0, g.s.order_swap_at - now))
-				do({"op": "swap_order", "index": 0})
+				do({"op": "swap_order", "index": index})
 				return
 			grow(i, goods[i] - g.item(i))
-	do({"op": "deliver_order", "index": 0})
+	do({"op": "deliver_order", "index": index})
 
 
 func buy_sector() -> void:
@@ -219,7 +225,7 @@ func buy_sector() -> void:
 func finish_level() -> void:
 	var level: int = g.s.level
 	do({"op": "claim"})
-	while g.s.level == level and level < Cat.MAX_LEVEL:
+	while g.s.level == level and level < Cat.TROPHY_LEVEL:
 		if level >= 2:
 			order()
 		else:
@@ -296,6 +302,55 @@ func play_2_to_10() -> void:
 			grow(i, 5 - g.item(i))
 	do({"op": "deliver_basket"})
 	finish_level()                                   # 10
+
+
+## Del trofeo al último nivel, resolviendo cada misión según sus objetivos.
+func play_on() -> void:
+	while true:
+		var level: int = g.s.level
+		if not g.s.claimed:
+			for goal in g.mission().goals:
+				while g.goal_value(goal.id) - g.s.since.get(goal.id, 0) < goal.need:
+					_work(goal.id)
+			do({"op": "claim"})
+		while g.s.level == level and level < Cat.MAX_LEVEL:
+			order()
+		log_lines.append("nivel %d completado: %.1f h, %d monedas, %d XP" % [level, (now - g.s.started) / 3600.0, g.s.coins, g.s.xp])
+		if level == Cat.MAX_LEVEL:
+			return
+
+
+func _work(goal: String) -> void:
+	var by := {}
+	for uid in g.s.placed:
+		by[g.s.placed[uid].kind] = uid
+	match goal:
+		"orders": order()
+		"made_egg": batches(by.coop, 1)
+		"made_flour": batches(by.mill, 1)
+		"made_bread": need_bread(by.coop, by.mill, by.oven, g.item("bread") + 1, 0)
+		"water": grow("radish", 3)
+		"daily": _daily()
+		_:
+			var crop := goal.get_slice("_", 1)
+			if goal.begins_with("sold_"):
+				grow(crop, maxi(0, 4 - g.item(crop)))
+				do({"op": "sell", "item": crop, "count": 4})
+			else:
+				grow(crop, 12)
+
+
+func _daily() -> void:
+	for i in g.s.today.tasks.size():
+		if g.s.today.tasks[i].claimed:
+			continue
+		var day: int = g.s.today.day
+		while g.s.today.day == day and g.task_have(i) < g.s.today.tasks[i].need:
+			_work(g.s.today.tasks[i].id)
+		if g.s.today.day == day:
+			do({"op": "claim_task", "index": i})
+		return
+	wait(3600)
 
 
 func need_bread(coop: String, mill: String, oven: String, bread: int, eggs: int) -> void:
